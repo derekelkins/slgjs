@@ -1,5 +1,5 @@
 ///<reference path='./node_modules/immutable/dist/immutable.d.ts'/>
-import { Json, JsonTerm, Variable, Substitution, 
+import { Json, JsonTerm, Variable, Substitution,
          groundJson, completelyGroundJson, looseUnifyJson, unifyJson,
          matchJson, looseMatchJson, refreshJson } from './unify'
 import { VarMap, JsonTrie, JsonTrieTerm } from './json-trie'
@@ -24,7 +24,7 @@ class TopLevelScheduler implements Scheduler {
     private processes: Queue<() => void> = [];
     readonly globalEnv: GlobalEnvironment = {generatorCount: 0, topOfCompletionStack: null, sdgEdges: []};
     constructor() { }
-    
+
     push(process: () => void): void {
         this.processes.push(process);
     }
@@ -47,7 +47,7 @@ type CPS<A> = (k: (value: A) => void) => void;
 
 /**
  * A monad for logic programming given `V`-valued [[Substitution]]s and returning `A`s.
- * 
+ *
  * Conceptually, this *should* be something like Haskell's: `ReaderT Scheduler (StateT (Substitution v) (Cont () a))`
  * but what it *actually* is is: `ReaderT Scheduler (ReaderT (Substitution v) (Cont () a))`. However,
  * `a = Substitution v` in the latter, corresponds to `a = ()` in the former. Most of the time, this latter view
@@ -62,7 +62,7 @@ type LPSub<V> = LP<V, Substitution<V>>;
  * The type of a typical monadic computation corresponding to, in Haskell syntax, `M ()` for a suitable monad `M`.
  * See [[LP]]. The point is that `LPTerm` corresponds to a logic programming computation on [[JsonTerm]]s.
  */
-export type LPTerm = LP<JsonTerm, Substitution<JsonTerm>>;
+export type LPTerm = LPSub<JsonTerm>;
 
 type Queue<A> = Array<A>;
 
@@ -76,8 +76,8 @@ abstract class Generator implements Scheduler {
     // preceding generator in the completionStack, and minLink(id) is the minimum value of the directLink
     // for all generators in the completionStack whose selfId is greater than or equal to id; or it's the
     // top level scheduler. Basically, since an attempt at completion is going to start at the top of the
-    // stack (the latest entry), we can walk up the stack maintaining a running minimum of directLinks 
-    // until we hit a generator that satisfies the leader condition or hit the bottom of the stack. At 
+    // stack (the latest entry), we can walk up the stack maintaining a running minimum of directLinks
+    // until we hit a generator that satisfies the leader condition or hit the bottom of the stack. At
     // that point, to perform the actual completion, we walk the completion stack from the leader to the
     // top (i.e. newest entry) checking if any answer iterators have unconsumed answers. If not, we mark
     // all the generators including the leader as complete and pop them all from the stack. If there are
@@ -86,10 +86,10 @@ abstract class Generator implements Scheduler {
     // may have changed. If LRD-stratified negation is being supported, negative consumers of any of the
     // completed goals need to be woken, however, an exact SCC calculation needs to be performed to
     // correctly support even LRD-stratified negation.
-    private prevGenerator: Generator | null; 
+    private prevGenerator: Generator | null;
     private readonly selfId: number;
     private directLink: number;
-    
+
     protected completionListeners: Array<() => void> | null = [];
     private successors: {[index: number]: Generator} | null = {};
     private negativeSuccessors: {[index: number]: Generator} | null = {};
@@ -124,10 +124,10 @@ abstract class Generator implements Scheduler {
 
     execute(): void { // TODO: Maybe don't use pop on this.
         let waiter = (<Array<() => void>>this.processes).pop();
-        while(waiter !== void(0)) { 
-            waiter(); 
+        while(waiter !== void(0)) {
+            waiter();
             if(this.processes === null) return; // We're already complete.
-            waiter = this.processes.pop(); 
+            waiter = this.processes.pop();
         }
         return Generator.checkCompletion(this);
     }
@@ -146,8 +146,8 @@ abstract class Generator implements Scheduler {
         this.globalEnv.sdgEdges.push([this.selfId, v.selfId]);
     }
 
-    // The following is LRD-stratified, but if p is changed to 
-    //      p :- not s, not r, q. 
+    // The following is LRD-stratified, but if p is changed to
+    //      p :- not s, not r, q.
     // it ceases to be, though it's still dynamically stratified:
     //
     // p :- q, not r, not s.
@@ -209,7 +209,7 @@ abstract class Generator implements Scheduler {
                 g.complete();
                 g.prevGenerator = null;
                 // TODO: Can we combine these loops? I think it's fine for
-                // LRD-stratified programs, but it may make it harder to 
+                // LRD-stratified programs, but it may make it harder to
                 // detect violations of LRD-stratification. If we can
                 // combine these loops, we can just move the body of
                 // scheduleNegativeResumes into complete (at a slight
@@ -226,7 +226,7 @@ abstract class Generator implements Scheduler {
 
     private static isLeader(g: Generator): Array<Generator> | null {
         let prev = g.prevGenerator;
-        while(prev !== null && prev.isComplete) { 
+        while(prev !== null && prev.isComplete) {
             const p = prev.prevGenerator;
             prev.prevGenerator = null;
             prev = p;
@@ -371,7 +371,7 @@ class TableGenerator extends Generator {
         }
         return wereUnconsumed;
     }
-    
+
 
     protected scheduleNegativeResumes(): void {
         // NOTE: Each completionListener corresponding to a negation will
@@ -389,8 +389,8 @@ class TableGenerator extends Generator {
     }
 
     private insertAnswer(count: number, sub: Substitution<JsonTerm>): void {
-        if(count === 0) { 
-            if(this.table.length === 0) { 
+        if(count === 0) {
+            if(this.table.length === 0) {
                 this.table.push([]);
                 this.scheduleResumes();
                 this.complete();
@@ -402,7 +402,7 @@ class TableGenerator extends Generator {
             // An LRD-stratified program that requires early completion:
             // a :- b, not c. b :- a;d. b. c :- not d. d :- b, e. ?- a.
             // That said, early completion is only *necessary* when there's negation, which for SLG is restricted to applying to
-            // (dynamically) ground literals, i.e. count === 0. So the early completion check can be restricted to ground goals at 
+            // (dynamically) ground literals, i.e. count === 0. So the early completion check can be restricted to ground goals at
             // which point *any* answer entails an early completion.
             const answer = new Array<JsonTerm>(count);
             for(let i = 0; i < count; ++i) {
@@ -422,7 +422,7 @@ class TableGenerator extends Generator {
 /**
  * A predicate on [[JsonTerm]]s, or conceptually equivalently, a (multi-)set of [[JsonTerm]]s.
  */
-export interface Predicate {    
+export interface Predicate {
     /**
      * Produces a computation which succeeds if `row` matches an entry in the extension of the predicate.
      * @param row The [[JsonTerm]] to match against.
@@ -561,6 +561,100 @@ export class EdbPredicate implements NonMonotonicPredicate {
 }
 
 /**
+ * A predicate representing a blob as a predicate.
+ */
+export class BlobEdbPredicate implements NonMonotonicPredicate {
+    constructor(private readonly blob: ArrayBuffer) {}
+
+    /**
+     * Expecting a term like:
+     *   { offset: <integer>, length: <integer>, values: <slice> }.
+     */
+    match(row: JsonTerm): LPTerm {
+        // TODO: Do stricter match.
+        return this.looseMatch(row);
+    }
+
+    private modeCheck(
+        s: Substitution<any>,
+        row: JsonTerm
+    ): { offset: number, length: number | Variable, values: ArrayBuffer | Variable } | null {
+        const val = row instanceof Variable ? s.lookupAsVar(row) : row;
+        if (val instanceof Variable) {
+            throw new Error("BlobEdbPredicate doesn't support unbound variables");
+        } else {
+            const { offset, length, values } = val;
+            if (offset === void(0) || length === void(0) || values === void(0)) {
+                throw new Error('BlobEdbPredicate expected { offset, length, values }');
+            }
+            const offsetVal = offset instanceof Variable ? s.lookupAsVar(offset) : offset;
+            const lengthVal = length instanceof Variable ? s.lookupAsVar(length) : length;
+            const valuesVal = values instanceof Variable ? s.lookupAsVar(values) : values;
+            if (offsetVal instanceof Variable) {
+                throw new Error('BlobEdbPredicate expected offset to be bound');
+            }
+            if (typeof offsetVal !== 'number') {
+                return null;
+            }
+            if (!(typeof lengthVal === 'number' || lengthVal instanceof Variable)) {
+                return null;
+            }
+            if (!(valuesVal instanceof Variable || valuesVal instanceof ArrayBuffer)) {
+                return null;
+            }
+            return { ...val, offset: offsetVal, length: lengthVal, values: valuesVal };
+        }
+    }
+
+    looseMatch(row: JsonTerm): LPTerm {
+        return _gen => s => k => {
+            const arr = this.blob;
+            const len = arr.byteLength;
+            const result = this.modeCheck(s, row);
+            if (result !== null) {
+                const { offset, length: lengthV, values } = result;
+                if(lengthV instanceof Variable) {
+                    s = s.bind(lengthV, len - offset);
+                }
+                const end = typeof lengthV === 'number' ? offset + lengthV : len;
+                if (offset < 0 || end < offset|| end > len) {
+                    return;
+                }
+                const slice = this.blob.slice(offset, end);
+                if (values instanceof Variable) {
+                    k(s.bind(values, slice));
+                } else {
+                    const sliceLen = slice.byteLength;
+                    const valuesLen = values.byteLength;
+                    if (sliceLen === valuesLen) {
+                        const sliceView = new Uint8Array(slice);
+                        const valuesView = new Uint8Array(values);
+                        for (let i = 0; i < sliceLen; ++i) {
+                            if (sliceView[i] !== valuesView[i]) {
+                                return;
+                            }
+                        }
+                        k(s);
+                    }
+                }
+            }
+        };
+    }
+
+    /**
+     * Produces an computation that fails if `row` matches any entry in the predicate, and
+     * succeeds otherwise without binding anything. This simply iterates over the backing
+     * array attempting to unify with each entry until it finds a match, in which case it
+     * fails, or reaches the end of the array, in which case it succeeds.
+     * @param row The [[JsonTerm]] to match against.
+     * @return A computation succeeding only if `row` is **not** in the extension of the predicate.
+     */
+    notMatch(_row: JsonTerm): LPTerm {
+        throw new Error('BlobEdbPredicate.notMatch: not yet implemented.');
+    }
+}
+
+/**
  * An untabled predicate defined by a rule. In SLG terms, it evaluates via Program Clause Resolution.
  * Operationally, it's just a wrapper around a [[JsonTerm]] to [[LPTerm]] function. The hard work is
  * done by the operations which build [[LPTerm]]s. This works exactly like normal Prolog execution with
@@ -603,7 +697,7 @@ export class TabledPredicate implements NonMonotonicPredicate {
         const g = this.generators.modifyWithVars(row, (gen, varMap: VarMap) => {
             vs = varMap.vars;
             if(gen === void(0)) {
-                const t = refreshJson(row, Substitution.emptyPersistent()); 
+                const t = refreshJson(row, Substitution.emptyPersistent());
                 isNew = true;
                 return TableGenerator.create(this.body(t[0]), sched, vs.length, t[1]);
             } else {
@@ -628,8 +722,8 @@ export class TabledPredicate implements NonMonotonicPredicate {
                 // return k(s3);
                 let s2 = s;
                 for(let i = 0; i < len; ++i) {
-                    const t = refreshJson(cs[i], s2, vs); 
-                    s2 = t[1]; 
+                    const t = refreshJson(cs[i], s2, vs);
+                    s2 = t[1];
                     rs[i] = t[0];
                 }
                 for(let i = 0; i < len; ++i) {
@@ -673,7 +767,7 @@ export class TabledPredicate implements NonMonotonicPredicate {
 
     /**
      * Non-monotonic aggregation. This behaves similarly to [[notMatch]]. It takes the operations of
-     * a commutative monoid and will apply them to the *multi-set* of results. For this, the predicate 
+     * a commutative monoid and will apply them to the *multi-set* of results. For this, the predicate
      * must only produce fully groundable [[JsonTerm]]s, i.e. ones with no unbound [[Variable]]s. This
      * will throw an error if a term is produced that has unbound variables.
      *
@@ -688,7 +782,7 @@ export class TabledPredicate implements NonMonotonicPredicate {
      * namely those which match `row`, while the resulting aggregate will be unified against `agg` which
      * typically will be a [[Variable]] to hold the result aggregate.
      */
-    aggregate<M>(inject: (t: Json) => M, unit: M, mult: (x: M, y: M) => M): (row: JsonTerm) => {into: (agg: JsonTerm) => LPTerm} { 
+    aggregate<M>(inject: (t: Json) => M, unit: M, mult: (x: M, y: M) => M): (row: JsonTerm) => {into: (agg: JsonTerm) => LPTerm} {
         return row => { return {into: result => gen => s => k => {
             // TODO: Can I add back the groundingModifyWithVars to eliminate this groundJson?
             const t = this.getGenerator(groundJson(row, s), gen);
@@ -701,16 +795,16 @@ export class TabledPredicate implements NonMonotonicPredicate {
             generator.consumeToCompletion(cs => {
                 let s2 = s;
                 for(let i = 0; i < len; ++i) {
-                    const t = refreshJson(cs[i], s2, vs); 
-                    s2 = t[1]; 
+                    const t = refreshJson(cs[i], s2, vs);
+                    s2 = t[1];
                     rs[i] = t[0];
                 }
                 for(let i = 0; i < len; ++i) {
                     s2 = <Substitution<JsonTerm>>unifyJson(vs[i], rs[i], s2);
                 }
                 agg = mult(agg, inject(completelyGroundJson(row, s2)));
-            }, () => { 
-                const s2 = matchJson(result, agg, s); 
+            }, () => {
+                const s2 = matchJson(result, agg, s);
                 if(s2 !== null) return k(s2);
             });
             if(t[2]) return generator.execute();
@@ -867,7 +961,7 @@ class GroupGenerator<M> extends Generator {
     private answerSet: JsonTrieTerm<M> = JsonTrieTerm.create();
 
     private constructor(
-        private readonly inject: (t: Json) => M, 
+        private readonly inject: (t: Json) => M,
         private readonly mult: (x: M, y: M) => M,
         scheduler: Scheduler) { super(scheduler); }
 
@@ -894,7 +988,7 @@ class GroupGenerator<M> extends Generator {
     protected scheduleResumes(): boolean {
         return false;
     }
-    
+
     protected scheduleNegativeResumes(): void {
         // NOTE: Each completionListener corresponding to a negation will
         // individually check (redundantly) that the table is empty before
@@ -916,7 +1010,7 @@ class GroupGenerator<M> extends Generator {
             answer[i] = groundJson(sub.lookupById(i), sub);
         }
         const val = completelyGroundJson(valVar, sub);
-        this.answerSet.modify(answer, (acc, exists) => { 
+        this.answerSet.modify(answer, (acc, exists) => {
             if(exists) {
                 return this.mult(<M>acc, this.inject(val));
             } else {
@@ -932,14 +1026,14 @@ class GroupGenerator<M> extends Generator {
 
 class GroupedPredicateGroup implements Group {
     constructor(private readonly groups: Array<JsonTerm>, private readonly body: (...groups: Array<Variable>) => (row: Variable) => LPTerm) { }
-    
+
     private static isNumber(t: JsonTerm): number {
         if(typeof t === 'number') return t;
         throw new Error('GroupedPredicateGroup.isNumber: expected a number');
     }
 
     aggregateInto<M>(inject: (t: Json) => M, unit: M, mult: (x: M, y: M) => M, agg: JsonTerm): LPTerm {
-        const t1 = refreshJson(this.groups, Substitution.emptyPersistent()); 
+        const t1 = refreshJson(this.groups, Substitution.emptyPersistent());
         const t = t1[1].freshVar();
         const valVar = t[0];
         const vsLen = t[0].id; // TODO: HACK
@@ -953,8 +1047,8 @@ class GroupedPredicateGroup implements Group {
                 const grps = this.groups;
                 let s2: Substitution<JsonTerm> | null = s;
                 for(let i = 0; i < vsLen; ++i) {
-                    const t = refreshJson(cs[i], s2, grps); 
-                    s2 = t[1]; 
+                    const t = refreshJson(cs[i], s2, grps);
+                    s2 = t[1];
                     rs[i] = t[0];
                 }
                 for(let i = 0; i < vsLen; ++i) {
@@ -1019,7 +1113,7 @@ export class GroupedPredicate implements NonMonotonicPredicate {
         const g = this.generators.modifyWithVars(row, (gen, varMap: VarMap) => {
             vs = varMap.vars;
             if(gen === void(0)) {
-                const t = refreshJson(row, Substitution.emptyPersistent()); 
+                const t = refreshJson(row, Substitution.emptyPersistent());
                 isNew = true;
                 return TableGenerator.create(this.body.apply(null, t[0])(acc), sched, vs.length, t[1]);
             } else {
@@ -1032,7 +1126,7 @@ export class GroupedPredicate implements NonMonotonicPredicate {
     /**
      * `const gp = new GroupedPredicate((G1, G2) => Acc => p.match([G1, G2, Acc]));`
      * behaves as a predicate that matches 2-element arrays. In general, it will be *N*-element
-     * arrays for *N* grouping variables. For example, `gp.match([1, 2])` will succeed if 
+     * arrays for *N* grouping variables. For example, `gp.match([1, 2])` will succeed if
      * `p.match([1, 2, X])` succeeds for any `X`.
      */
     match(row: JsonTerm): LPTerm {
@@ -1052,8 +1146,8 @@ export class GroupedPredicate implements NonMonotonicPredicate {
                 // k(s3);
                 let s2 = s;
                 for(let i = 0; i < len; ++i) {
-                    const t = refreshJson(cs[i], s2, vs); 
-                    s2 = t[1]; 
+                    const t = refreshJson(cs[i], s2, vs);
+                    s2 = t[1];
                     rs[i] = t[0];
                 }
                 for(let i = 0; i < len; ++i) {
@@ -1095,7 +1189,7 @@ class LatticeGenerator<L> extends Generator {
 
     // bottom and join form a join semi-lattice.
     private constructor(
-      bottom: L, 
+      bottom: L,
       readonly join: (x: L, y: L) => L,
       readonly eq: (x: L, y: L) => boolean,
       private readonly earlyComplete: (x: L) => boolean,
@@ -1165,7 +1259,7 @@ class LatticeGenerator<L> extends Generator {
 
     private updateAccumulator(newVal: L): void {
         this.accumulator = this.join(this.accumulator, newVal);
-        if(this.earlyComplete(this.accumulator)) { 
+        if(this.earlyComplete(this.accumulator)) {
             this.scheduleResumes();
             this.complete();
             return this.scheduleNegativeResumes();
@@ -1206,7 +1300,7 @@ abstract class BaseLattice<L> {
      * operation, and `x` is the "greatest" value for the lattice term seen so far, where the
      * ordering is the one induced by the semi-lattice operations.
      *
-     * More specifically, we have a separate lattice term for each `row`, so 
+     * More specifically, we have a separate lattice term for each `row`, so
      * `lattice.join(In, Out).for(row)` uses the lattice value for the specified row.
      * @param In A [[JsonTerm]] with no unbound variables.
      * @param Out A [[JsonTerm]] that will be unified against joining `In` against the lattice
@@ -1273,7 +1367,7 @@ export class AnyLattice extends BaseLattice<boolean> {
 
     constructor(body: (row: JsonTerm) => LP<JsonTerm, boolean>) { super(body); }
 
-    static fromLP(body: (row: JsonTerm, q: Variable) => LPTerm): AnyLattice { 
+    static fromLP(body: (row: JsonTerm, q: Variable) => LPTerm): AnyLattice {
         return new AnyLattice(row => {
             const comp = fresh(Q => seq(body(row, Q), completelyGround(Q)));
             return gen => s => k => comp(gen)(s)(k);
@@ -1302,7 +1396,7 @@ export class AllLattice extends BaseLattice<boolean> {
 
     constructor(body: (row: JsonTerm) => LP<JsonTerm, boolean>) { super(body); }
 
-    static fromLP(body: (row: JsonTerm, q: Variable) => LPTerm): AllLattice { 
+    static fromLP(body: (row: JsonTerm, q: Variable) => LPTerm): AllLattice {
         return new AllLattice(row => {
             const comp = fresh(Q => seq(body(row, Q), completelyGround(Q)));
             return gen => s => k => comp(gen)(s)(k);
@@ -1330,7 +1424,7 @@ export class GrowingSetLattice extends BaseLattice<im.Set<Json>> {
 
     constructor(body: (row: JsonTerm) => LP<JsonTerm, im.Set<Json>>) { super(body); }
 
-    static fromLP(body: (row: JsonTerm, q: Variable) => LPTerm): GrowingSetLattice { 
+    static fromLP(body: (row: JsonTerm, q: Variable) => LPTerm): GrowingSetLattice {
         return new GrowingSetLattice(row => {
             const comp = fresh(Q => seq(body(row, Q), completelyGround(Q)));
             return gen => s => k => comp(gen)(s)(x => k(im.Set.of(x)));
@@ -1369,7 +1463,7 @@ export class MinLattice extends BaseLattice<number> {
 
     constructor(body: (row: JsonTerm) => LP<JsonTerm, number>) { super(body); }
 
-    static fromLP(body: (row: JsonTerm, q: Variable) => LPTerm): MinLattice { 
+    static fromLP(body: (row: JsonTerm, q: Variable) => LPTerm): MinLattice {
         return new MinLattice(row => {
             const comp = fresh(Q => seq(body(row, Q), completelyGround(Q)));
             return gen => s => k => comp(gen)(s)(k);
@@ -1448,7 +1542,7 @@ export class MaxLattice extends BaseLattice<number> {
 
     constructor(body: (row: JsonTerm) => LP<JsonTerm, number>) { super(body); }
 
-    static fromLP(body: (row: JsonTerm, q: Variable) => LPTerm): MaxLattice { 
+    static fromLP(body: (row: JsonTerm, q: Variable) => LPTerm): MaxLattice {
         return new MaxLattice(row => {
             const comp = fresh(Q => seq(body(row, Q), completelyGround(Q)));
             return gen => s => k => comp(gen)(s)(k);
@@ -1565,6 +1659,25 @@ export function apply(f: (x: Json) => Json): (In: JsonTerm, Out: JsonTerm) => LP
         const result = matchJson(Out, f(completelyGroundJson(In, s)), s);
         if(result !== null) return k(result);
     };
+}
+
+/**
+ * Expects `In` to be groundable and applies `f` to it unifying `Out` to
+ * the result.
+ */
+function applySoft(f: (x: Json) => Json): (In: JsonTerm, Out: JsonTerm) => LPTerm {
+    return (In, Out) => _gen => s => k => {
+        const result = matchJson(Out, f(groundJson(In, s)), s);
+        if(result !== null) return k(result);
+    };
+}
+
+/**
+ * Expects `In` to be groundable to at least the level of an object, then unifies `Out` to the
+ * value of `In` with the field set to the new value.
+ */
+export function setField(field: string, value: JsonTerm): (In: JsonTerm, Out: JsonTerm) => LPTerm {
+    return applySoft((x) => ({ ...x, [field]: value }));
 }
 
 /**
@@ -1690,7 +1803,7 @@ export function looseUnify(x: JsonTerm, y: JsonTerm): LPTerm {
  * const append: Predicate = untabled(([Xs, Ys, Zs]: JsonTerm) => rule(
  *     () =>
  *         [unify([], Xs), unify(Ys, Zs)],
- *     (X1, Xs1, Zs1) =>  
+ *     (X1, Xs1, Zs1) =>
  *         [unify([X1, Xs1], Xs), unify([X1, Zs1], Zs), append.match([Xs1, Ys, Zs1])]));
  * ```
  * corresponds to the Prolog rule:
@@ -1772,6 +1885,13 @@ export function facts(table: Array<Json>): EdbPredicate {
 }
 
 /**
+ * Convenience wrapper around [[BlobEdbPredicate.constructor]].
+ */
+export function blob(buffer: ArrayBuffer): BlobEdbPredicate {
+    return new BlobEdbPredicate(buffer);
+}
+
+/**
  * Convenience wrapper around [[TabledPredicate.constructor]].
  */
 export function tabled(body: (row: JsonTerm) => LPTerm): TabledPredicate {
@@ -1781,15 +1901,78 @@ export function tabled(body: (row: JsonTerm) => LPTerm): TabledPredicate {
 /**
  * Convenience wrapper around [[UntabledPredicate.constructor]].
  */
-export function untabled(body: (row: JsonTerm) => LPTerm) { 
+export function untabled(body: (row: JsonTerm) => LPTerm): UntabledPredicate {
     return new UntabledPredicate(body);
 }
 
 /**
  * Convenience wrapper around [[GroupedPredicate.constructor]].
  */
-export function grouped(body: (...groups: Array<Variable>) => (row: Variable) => LPTerm) {
+export function grouped(body: (...groups: Array<Variable>) => (row: Variable) => LPTerm): GroupedPredicate {
     return new GroupedPredicate(body);
+}
+
+// TODO: Perhaps put these in a "namespace".
+export interface DCGPredicate {
+    match(row: JsonTerm): DCGTerm;
+}
+
+class UntabledDCGPredicate implements DCGPredicate {
+    private readonly body: UntabledPredicate;
+    constructor(body: (row: JsonTerm) => LPTerm) {
+        this.body = untabled(body);
+    }
+
+    match(row: JsonTerm): DCGTerm {
+        return (Env, InAtt, OutAtt) => this.body.match([Env, InAtt, OutAtt, ...row]);
+    }
+}
+
+class TabledDCGPredicate implements DCGPredicate {
+    private readonly body: TabledPredicate;
+    constructor(body: (row: JsonTerm) => LPTerm) {
+        this.body = tabled(body);
+    }
+
+    match(row: JsonTerm): DCGTerm {
+        return (Env, InAtt, OutAtt) => this.body.match([Env, InAtt, OutAtt, ...row]);
+    }
+}
+
+export type DCGTerm = (env: JsonTerm, InAtt: JsonTerm, OutAtt: JsonTerm) => LPTerm;
+
+export function liftDCG(body: LPTerm): DCGTerm {
+    return (_Env, InAtt, OutAtt) => conj.apply(null, [
+        body,
+        unify(InAtt, OutAtt)
+    ]);
+}
+
+export function untabledDCG(body: (row: JsonTerm) => DCGTerm): DCGPredicate {
+    return new UntabledDCGPredicate(([Env, InAtt, OutAtt, ...row]) => body(row)(Env, InAtt, OutAtt));
+}
+
+export function tabledDCG(body: (row: JsonTerm) => DCGTerm): DCGPredicate {
+    return new TabledDCGPredicate(([Env, InAtt, OutAtt, ...row]) => body(row)(Env, InAtt, OutAtt));
+}
+
+export function conjDCG(...cs: Array<DCGTerm>): DCGTerm {
+    const len = cs.length;
+    if (len === 0) {
+        return (_Env, InAtt, OutAtt) => unify(InAtt, OutAtt);
+    } else {
+        const lastIx = len - 1;
+        return (Env, InAtt, OutAtt) => freshN(lastIx, (...Atts) =>
+            conj.apply(null, cs.map((c, i) =>
+                c(Env, i === 0 ? InAtt : Atts[i-1], i === lastIx ? OutAtt : Atts[i]))));
+    }
+}
+
+export function ruleDCG(...alternatives: Array<(...vs: Array<Variable>) => Array<DCGTerm>>): DCGTerm {
+    return (Env, InAtt, OutAtt) => disj.apply<null, LPTerm[], LPTerm>(null,
+        alternatives.map(cs =>
+            freshN(cs.length, (...vs) =>
+                conjDCG.apply(null, cs.apply(null, vs))(Env, InAtt, OutAtt))));
 }
 
 /*

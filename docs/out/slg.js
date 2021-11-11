@@ -13,6 +13,17 @@ var __extends = (this && this.__extends) || (function () {
         d.prototype = b === null ? Object.create(b) : (__.prototype = b.prototype, new __());
     };
 })();
+var __assign = (this && this.__assign) || function () {
+    __assign = Object.assign || function(t) {
+        for (var s, i = 1, n = arguments.length; i < n; i++) {
+            s = arguments[i];
+            for (var p in s) if (Object.prototype.hasOwnProperty.call(s, p))
+                t[p] = s[p];
+        }
+        return t;
+    };
+    return __assign.apply(this, arguments);
+};
 var __values = (this && this.__values) || function(o) {
     var s = typeof Symbol === "function" && Symbol.iterator, m = s && o[s], i = 0;
     if (m) return m.call(o);
@@ -23,6 +34,31 @@ var __values = (this && this.__values) || function(o) {
         }
     };
     throw new TypeError(s ? "Object is not iterable." : "Symbol.iterator is not defined.");
+};
+var __read = (this && this.__read) || function (o, n) {
+    var m = typeof Symbol === "function" && o[Symbol.iterator];
+    if (!m) return o;
+    var i = m.call(o), r, ar = [], e;
+    try {
+        while ((n === void 0 || n-- > 0) && !(r = i.next()).done) ar.push(r.value);
+    }
+    catch (error) { e = { error: error }; }
+    finally {
+        try {
+            if (r && !r.done && (m = i["return"])) m.call(i);
+        }
+        finally { if (e) throw e.error; }
+    }
+    return ar;
+};
+var __spreadArray = (this && this.__spreadArray) || function (to, from, pack) {
+    if (pack || arguments.length === 2) for (var i = 0, l = from.length, ar; i < l; i++) {
+        if (ar || !(i in from)) {
+            if (!ar) ar = Array.prototype.slice.call(from, 0, i);
+            ar[i] = from[i];
+        }
+    }
+    return to.concat(ar || Array.prototype.slice.call(from));
 };
 (function (factory) {
     if (typeof module === "object" && typeof module.exports === "object") {
@@ -35,7 +71,7 @@ var __values = (this && this.__values) || function(o) {
 })(function (require, exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
-    exports.grouped = exports.untabled = exports.tabled = exports.facts = exports.debugToArrayQ = exports.debugRunQ = exports.toArrayQ = exports.runQ = exports.rule = exports.looseUnify = exports.unify = exports.clause = exports.clauseN = exports.fresh = exports.freshN = exports.disj = exports.conj = exports.guard = exports.apply = exports.fail = exports.seq = exports.MaxLattice = exports.MinLattice = exports.GrowingSetLattice = exports.AllLattice = exports.AnyLattice = exports.GroupedPredicate = exports.TabledPredicate = exports.UntabledPredicate = exports.EdbPredicate = exports.TrieEdbPredicate = void 0;
+    exports.ruleDCG = exports.conjDCG = exports.tabledDCG = exports.untabledDCG = exports.liftDCG = exports.grouped = exports.untabled = exports.tabled = exports.blob = exports.facts = exports.debugToArrayQ = exports.debugRunQ = exports.toArrayQ = exports.runQ = exports.rule = exports.looseUnify = exports.unify = exports.clause = exports.clauseN = exports.fresh = exports.freshN = exports.disj = exports.conj = exports.guard = exports.setField = exports.apply = exports.fail = exports.seq = exports.MaxLattice = exports.MinLattice = exports.GrowingSetLattice = exports.AllLattice = exports.AnyLattice = exports.GroupedPredicate = exports.TabledPredicate = exports.UntabledPredicate = exports.BlobEdbPredicate = exports.EdbPredicate = exports.TrieEdbPredicate = void 0;
     var unify_1 = require("./unify");
     var json_trie_1 = require("./json-trie");
     var im = require("immutable");
@@ -420,6 +456,83 @@ var __values = (this && this.__values) || function(o) {
         return EdbPredicate;
     }());
     exports.EdbPredicate = EdbPredicate;
+    var BlobEdbPredicate = (function () {
+        function BlobEdbPredicate(blob) {
+            this.blob = blob;
+        }
+        BlobEdbPredicate.prototype.match = function (row) {
+            return this.looseMatch(row);
+        };
+        BlobEdbPredicate.prototype.modeCheck = function (s, row) {
+            var val = row instanceof unify_1.Variable ? s.lookupAsVar(row) : row;
+            if (val instanceof unify_1.Variable) {
+                throw new Error("BlobEdbPredicate doesn't support unbound variables");
+            }
+            else {
+                var offset = val.offset, length_1 = val.length, values = val.values;
+                if (offset === void (0) || length_1 === void (0) || values === void (0)) {
+                    throw new Error('BlobEdbPredicate expected { offset, length, values }');
+                }
+                var offsetVal = offset instanceof unify_1.Variable ? s.lookupAsVar(offset) : offset;
+                var lengthVal = length_1 instanceof unify_1.Variable ? s.lookupAsVar(length_1) : length_1;
+                var valuesVal = values instanceof unify_1.Variable ? s.lookupAsVar(values) : values;
+                if (offsetVal instanceof unify_1.Variable) {
+                    throw new Error('BlobEdbPredicate expected offset to be bound');
+                }
+                if (typeof offsetVal !== 'number') {
+                    return null;
+                }
+                if (!(typeof lengthVal === 'number' || lengthVal instanceof unify_1.Variable)) {
+                    return null;
+                }
+                if (!(valuesVal instanceof unify_1.Variable || valuesVal instanceof ArrayBuffer)) {
+                    return null;
+                }
+                return __assign(__assign({}, val), { offset: offsetVal, length: lengthVal, values: valuesVal });
+            }
+        };
+        BlobEdbPredicate.prototype.looseMatch = function (row) {
+            var _this = this;
+            return function (_gen) { return function (s) { return function (k) {
+                var arr = _this.blob;
+                var len = arr.byteLength;
+                var result = _this.modeCheck(s, row);
+                if (result !== null) {
+                    var offset = result.offset, lengthV = result.length, values = result.values;
+                    if (lengthV instanceof unify_1.Variable) {
+                        s = s.bind(lengthV, len - offset);
+                    }
+                    var end = typeof lengthV === 'number' ? offset + lengthV : len;
+                    if (offset < 0 || end < offset || end > len) {
+                        return;
+                    }
+                    var slice = _this.blob.slice(offset, end);
+                    if (values instanceof unify_1.Variable) {
+                        k(s.bind(values, slice));
+                    }
+                    else {
+                        var sliceLen = slice.byteLength;
+                        var valuesLen = values.byteLength;
+                        if (sliceLen === valuesLen) {
+                            var sliceView = new Uint8Array(slice);
+                            var valuesView = new Uint8Array(values);
+                            for (var i = 0; i < sliceLen; ++i) {
+                                if (sliceView[i] !== valuesView[i]) {
+                                    return;
+                                }
+                            }
+                            k(s);
+                        }
+                    }
+                }
+            }; }; };
+        };
+        BlobEdbPredicate.prototype.notMatch = function (_row) {
+            throw new Error('BlobEdbPredicate.notMatch: not yet implemented.');
+        };
+        return BlobEdbPredicate;
+    }());
+    exports.BlobEdbPredicate = BlobEdbPredicate;
     var UntabledPredicate = (function () {
         function UntabledPredicate(body) {
             this.body = body;
@@ -1076,6 +1189,20 @@ var __values = (this && this.__values) || function(o) {
         }; }; }; };
     }
     exports.apply = apply;
+    function applySoft(f) {
+        return function (In, Out) { return function (_gen) { return function (s) { return function (k) {
+            var result = (0, unify_1.matchJson)(Out, f((0, unify_1.groundJson)(In, s)), s);
+            if (result !== null)
+                return k(result);
+        }; }; }; };
+    }
+    function setField(field, value) {
+        return applySoft(function (x) {
+            var _a;
+            return (__assign(__assign({}, x), (_a = {}, _a[field] = value, _a)));
+        });
+    }
+    exports.setField = setField;
     function guard(pred) {
         return function (In) { return function (_gen) { return function (s) { return function (k) { return pred((0, unify_1.completelyGroundJson)(In, s)) ? k(s) : void (0); }; }; }; };
     }
@@ -1218,6 +1345,10 @@ var __values = (this && this.__values) || function(o) {
         return new EdbPredicate(table);
     }
     exports.facts = facts;
+    function blob(buffer) {
+        return new BlobEdbPredicate(buffer);
+    }
+    exports.blob = blob;
     function tabled(body) {
         return new TabledPredicate(body);
     }
@@ -1230,5 +1361,85 @@ var __values = (this && this.__values) || function(o) {
         return new GroupedPredicate(body);
     }
     exports.grouped = grouped;
+    var UntabledDCGPredicate = (function () {
+        function UntabledDCGPredicate(body) {
+            this.body = untabled(body);
+        }
+        UntabledDCGPredicate.prototype.match = function (row) {
+            var _this = this;
+            return function (Env, InAtt, OutAtt) { return _this.body.match(__spreadArray([Env, InAtt, OutAtt], __read(row), false)); };
+        };
+        return UntabledDCGPredicate;
+    }());
+    var TabledDCGPredicate = (function () {
+        function TabledDCGPredicate(body) {
+            this.body = tabled(body);
+        }
+        TabledDCGPredicate.prototype.match = function (row) {
+            var _this = this;
+            return function (Env, InAtt, OutAtt) { return _this.body.match(__spreadArray([Env, InAtt, OutAtt], __read(row), false)); };
+        };
+        return TabledDCGPredicate;
+    }());
+    function liftDCG(body) {
+        return function (_Env, InAtt, OutAtt) { return conj.apply(null, [
+            body,
+            unify(InAtt, OutAtt)
+        ]); };
+    }
+    exports.liftDCG = liftDCG;
+    function untabledDCG(body) {
+        return new UntabledDCGPredicate(function (_a) {
+            var _b = __read(_a), Env = _b[0], InAtt = _b[1], OutAtt = _b[2], row = _b.slice(3);
+            return body(row)(Env, InAtt, OutAtt);
+        });
+    }
+    exports.untabledDCG = untabledDCG;
+    function tabledDCG(body) {
+        return new TabledDCGPredicate(function (_a) {
+            var _b = __read(_a), Env = _b[0], InAtt = _b[1], OutAtt = _b[2], row = _b.slice(3);
+            return body(row)(Env, InAtt, OutAtt);
+        });
+    }
+    exports.tabledDCG = tabledDCG;
+    function conjDCG() {
+        var cs = [];
+        for (var _i = 0; _i < arguments.length; _i++) {
+            cs[_i] = arguments[_i];
+        }
+        var len = cs.length;
+        if (len === 0) {
+            return function (_Env, InAtt, OutAtt) { return unify(InAtt, OutAtt); };
+        }
+        else {
+            var lastIx_1 = len - 1;
+            return function (Env, InAtt, OutAtt) { return freshN(lastIx_1, function () {
+                var Atts = [];
+                for (var _i = 0; _i < arguments.length; _i++) {
+                    Atts[_i] = arguments[_i];
+                }
+                return conj.apply(null, cs.map(function (c, i) {
+                    return c(Env, i === 0 ? InAtt : Atts[i - 1], i === lastIx_1 ? OutAtt : Atts[i]);
+                }));
+            }); };
+        }
+    }
+    exports.conjDCG = conjDCG;
+    function ruleDCG() {
+        var alternatives = [];
+        for (var _i = 0; _i < arguments.length; _i++) {
+            alternatives[_i] = arguments[_i];
+        }
+        return function (Env, InAtt, OutAtt) { return disj.apply(null, alternatives.map(function (cs) {
+            return freshN(cs.length, function () {
+                var vs = [];
+                for (var _i = 0; _i < arguments.length; _i++) {
+                    vs[_i] = arguments[_i];
+                }
+                return conjDCG.apply(null, cs.apply(null, vs))(Env, InAtt, OutAtt);
+            });
+        })); };
+    }
+    exports.ruleDCG = ruleDCG;
 });
 //# sourceMappingURL=slg.js.map

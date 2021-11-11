@@ -166,6 +166,13 @@ export class Substitution<A> {
 // console.log('fast');
 // groundJson(vs[vs.length - 1], s);
 
+// Objects we'll treat as primitives and not attempt to ground.
+const primitiveObjects = [ArrayBuffer];
+
+function isPrimitiveObject(obj: object): boolean {
+    return primitiveObjects.some(proto => obj instanceof proto);
+}
+
 /**
  * Traverse a [[JsonTerm]] looking up [[Variable]]s in `sub` producing a [[JsonTerm]] that
  * only has unbound variables. This makes no attempt to preserve the sharing represented by
@@ -190,6 +197,9 @@ export function groundJsonNoSharing(x: JsonTerm, sub: Substitution<JsonTerm>): J
                 }
                 return result;
             } else { // it's an object
+                if (isPrimitiveObject(x)) {
+                    return x;
+                }
                 const result: JsonTerm = {};
                 for(const key in x) {
                     result[key] = groundJsonNoSharing(x[key], sub);
@@ -231,6 +241,9 @@ export function groundJson(x: JsonTerm, sub: Substitution<JsonTerm>, mapping: {[
                 if(id !== null) mapping[id] = result;
                 return result;
             } else { // it's an object
+                if (isPrimitiveObject(x)) {
+                    return x;
+                }
                 const result: JsonTerm = {};
                 for(const key in x) {
                     result[key] = groundJson(x[key], sub, mapping);
@@ -276,6 +289,9 @@ export function completelyGroundJson(x: JsonTerm, sub: Substitution<JsonTerm>, m
                 if(id !== null) mapping[id] = result;
                 return result;
             } else { // it's an object
+                if (isPrimitiveObject(x)) {
+                    return x;
+                }
                 const result: JsonTerm = {};
                 for(const key in x) {
                     result[key] = completelyGroundJson(x[key], sub, mapping);
@@ -319,6 +335,9 @@ export function refreshJson(x: JsonTerm, sub: Substitution<JsonTerm>, mapping: {
                 }
                 return [newArray, s];
             } else { // it's an object
+                if (isPrimitiveObject(x)) {
+                    return [x, sub];
+                }
                 let s = sub;
                 const newObject: JsonTerm = {};
                 for(const key in x) {

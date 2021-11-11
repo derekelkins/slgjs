@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="utf-8">
+    <title>Binlog</title>
+    <link rel="stylesheet" href="//cdnjs.cloudflare.com/ajax/libs/highlight.js/9.12.0/styles/default.min.css">
+    <script src="//cdnjs.cloudflare.com/ajax/libs/highlight.js/9.12.0/highlight.min.js"></script>
+    <script type="text/javascript" src="https://cdnjs.cloudflare.com/ajax/libs/require.js/2.3.5/require.min.js"></script>
+    <style type="text/css">
+        .graphBox {
+            width: 500px;
+            height: 400px;
+            margin-bottom: 2em;
+        }
+    </style>
+</head>
+<body>
+<pre><code id="codeBox" class="js"></code></pre>
+<select id="input">
+    <option value="leaf">A leaf</option>
+    <option value="in-order">Branches in order</option>
+    <option value="out-of-order">Branches out of order</option>
+    <option value="shared">Shared leaf</option>
+    <option value="circular">Circular</option>
+</select>
+<br/>
+Bytes: <pre><code id="bytes"></code></pre>
+<br/>
+Parsed output: <div id="output"></div>
+<script type="text/javascript">
+requirejs.config({enforceDefine: true, paths: { 
+    immutable: 'https://cdnjs.cloudflare.com/ajax/libs/immutable/4.0.0/immutable.min' 
+}});
+</script>
+<script id="code" type="text/javascript">
+requirejs(['../out/slg'], function(slg) {
+const examples = {
+    // { tag: 'leaf', value: 513 }
+    "leaf": new Uint8Array([0, 1, 2]).buffer,
+    // { tag: 'branch', left: { tag: 'leaf', value: 1 }, right: { tag: 'leaf', value: 2 } }
+    "in-order": new Uint8Array([1, 5, 0, 8, 0, 0, 1, 0, 0, 2, 0]).buffer,
+    // { tag: 'branch', left: { tag: 'leaf', value: 2 }, right: { tag: 'leaf', value: 1 } }
+    "out-of-order": new Uint8Array([1, 8, 0, 5, 0, 0, 1, 0, 0, 2, 0]).buffer,
+    // { tag: 'branch', left: { tag: 'leaf', value: 1 }, right: { tag: 'leaf', value: 1 } }
+    "shared": new Uint8Array([1, 5, 0, 5, 0, 0, 1, 0]).buffer,
+    // A circular "tree".
+    "circular": new Uint8Array([1, 0, 0, 0, 0]).buffer
+};
+
+function render(data) {
+    const bin = slg.blob(data);
+    const inc = (delta) => slg.apply((offset) => offset + delta);
+    const readByteAt = (i = 0) => slg.apply((buffer) => new Uint8Array(buffer)[i]);
+    const readWordAt = (i = 0) => slg.apply((buffer) => new Uint16Array(buffer)[i]);
+    const moveTo = (O) => (_Env, InAtt, OutAtt) => slg.setField('offset', O)(InAtt, OutAtt);
+    const u8 = slg.untabledDCG(([B]) => (_Env, InAtt, OutAtt) => slg.clause((O, O2, V) => [
+        slg.looseUnify({ offset: O }, InAtt),
+        bin.match({ offset: O, length: 1, values: V }),
+        readByteAt()(V, B),
+        inc(1)(O, O2),
+        slg.looseUnify({ offset: O2 }, OutAtt)
+    ]));
+    const le16 = slg.untabledDCG(([W]) => (_Env, InAtt, OutAtt) => slg.clause((O, O2, V) => [
+        slg.looseUnify({ offset: O }, InAtt),
+        bin.match({ offset: O, length: 2, values: V }),
+        readWordAt()(V, W),
+        inc(2)(O, O2),
+        slg.looseUnify({ offset: O2 }, OutAtt)
+    ]));
+
+    const tree = slg.tabledDCG(([T]) => slg.ruleDCG(
+        (V) => [ // leaf case
+            u8.match([0]),
+            le16.match([V]),
+            slg.liftDCG(slg.unify(T, { tag: 'leaf', value: V }))],
+        (LO, RO, LT, RT) => [ // branch case
+            u8.match([1]),
+            le16.match([LO]),
+            le16.match([RO]),
+            moveTo(LO),
+            tree.match([LT]),
+            moveTo(RO),
+            tree.match([RT]),
+            slg.liftDCG(slg.unify(T, { tag: 'branch', left: LT, right: RT }))]
+    ));
+
+    const result = slg.toArrayQ(Q => slg.fresh(_ => tree.match([Q])({}, { offset: 0 }, _)));
+
+    document.getElementById('output').textContent = JSON.stringify(result, null, 2);
+    document.getElementById('bytes').textContent = [...new Uint8Array(data)].map(x => x.toString(16).padStart(2, '0')).join(' ');
+}
+const input = document.getElementById('input');
+input.onchange = evt => render(examples[evt.target.value]);
+render(examples[input.value]);
+});
+</script>
+<script type="text/javascript">
+document.getElementById('codeBox').innerHTML = document.getElementById('code').innerText;
+hljs.initHighlightingOnLoad();
+</script>
+</body>
+</html>

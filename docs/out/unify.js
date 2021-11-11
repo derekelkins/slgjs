@@ -86,6 +86,10 @@
         return Substitution;
     }());
     exports.Substitution = Substitution;
+    var primitiveObjects = [ArrayBuffer];
+    function isPrimitiveObject(obj) {
+        return primitiveObjects.some(function (proto) { return obj instanceof proto; });
+    }
     function groundJsonNoSharing(x, sub) {
         if (x instanceof Variable)
             x = sub.lookupAsVar(x);
@@ -106,6 +110,9 @@
                     return result;
                 }
                 else {
+                    if (isPrimitiveObject(x)) {
+                        return x;
+                    }
                     var result = {};
                     for (var key in x) {
                         result[key] = groundJsonNoSharing(x[key], sub);
@@ -146,6 +153,9 @@
                     return result;
                 }
                 else {
+                    if (isPrimitiveObject(x)) {
+                        return x;
+                    }
                     var result = {};
                     for (var key in x) {
                         result[key] = groundJson(x[key], sub, mapping);
@@ -190,6 +200,9 @@
                     return result;
                 }
                 else {
+                    if (isPrimitiveObject(x)) {
+                        return x;
+                    }
                     var result = {};
                     for (var key in x) {
                         result[key] = completelyGroundJson(x[key], sub, mapping);
@@ -233,6 +246,9 @@
                     return [newArray, s];
                 }
                 else {
+                    if (isPrimitiveObject(x)) {
+                        return [x, sub];
+                    }
                     var s = sub;
                     var newObject = {};
                     for (var key in x) {

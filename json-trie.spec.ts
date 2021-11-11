@@ -270,7 +270,7 @@ describe('JsonTrie tests', () => {
     });
 });
 
-function makeTestJsonTrieTerm(): JsonTrieTerm<number | undefined> {    
+function makeTestJsonTrieTerm(): JsonTrieTerm<number | undefined> {
     const trie = JsonTrieTerm.create<number | undefined>();
     trie.insert([null, {start: 1, end: 2}], void(0));
     trie.insert([null, {start: 1, end: 3}], 1);
