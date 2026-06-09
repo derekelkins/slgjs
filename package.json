@@ -1,42 +1,48 @@
 {
   "name": "slgjs",
-  "version": "1.0.0",
-  "description": "",
+  "version": "1.1.0",
+  "description": "An implementation of tabled logic programming embedded in TypeScript.",
   "main": "slg.js",
   "dependencies": {
-    "immutable": "^4.0.0"
+    "immutable": "^5.1.6"
   },
   "devDependencies": {
-    "@types/jest": "^27.0.2",
-    "jest": "^27.3.1",
-    "ts-jest": "^27.0.7",
-    "typedoc": "^0.22.7",
-    "typescript": "^4.4.4",
-    "webpack": "^5.62.1",
-    "webpack-cli": "^4.9.1"
+    "@jest/globals": "^30.4.1",
+    "jest": "^30.4.2",
+    "ts-jest": "^29.4.11",
+    "typedoc": "^0.28.19",
+    "typescript": "^6.0.3"
   },
   "scripts": {
-    "test": "npx jest",
-    "build": "npx tsc",
-    "builddocs": "npx typedoc --out docs/doc --entryPointStrategy expand --exclude 'node_modules/**' --exclude 'docs/**' ."
+    "test": "jest",
+    "build": "tsc",
+    "builddocs": "typedoc --name SLGJS --out docs/doc --entryPointStrategy expand --exclude 'node_modules/**' --exclude 'docs/**' ."
   },
   "author": "Derek Elkins",
   "license": "BSD-3-Clause",
   "jest": {
-    "testURL": "http://localhost",
     "transform": {
-      "^.+\\.tsx?$": "<rootDir>/node_modules/ts-jest/preprocessor.js"
+      "^.+\\.tsx?$": [
+        "ts-jest",
+        {
+          "tsconfig": {
+            "module": "ES2022",
+            "target": "ESNext",
+            "esModuleInterop": true
+          }
+        }
+      ]
     },
     "modulePathIgnorePatterns": [
       "<rootDir>/docs/"
     ],
     "testRegex": "(/__test__/.*|\\.(test|spec))\\.(tsx?|jsx?)$",
     "moduleFileExtensions": [
-      "ts",
-      "tsx",
       "js",
+      "json",
       "jsx",
-      "json"
+      "ts",
+      "tsx"
     ]
   }
 }

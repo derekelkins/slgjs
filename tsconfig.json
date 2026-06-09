@@ -1,29 +1,28 @@
 {
     "compilerOptions": {
-        "module": "umd",
-        "moduleResolution": "Node",
+        "module": "esnext",
+        "moduleResolution": "bundler",
         "removeComments": true,
         "sourceMap": true,
         "alwaysStrict": true,
         "strict": true,
-        "downlevelIteration": true,
         "noUnusedLocals": false,
-        "target": "es5",
+        "target": "es6",
         "outDir": "docs/out",
         "lib": [
-            "es2015.generator",
-            "es2015.iterable",
-            "es5",
+            "es6",
             "dom"
-        ]
+        ],
+        "types": ["jest"]
     },
     "files": [
-        "puf.ts",
-        "unify.ts",
-        "unify.spec.ts",
-        "slg.ts",
-        "slg.spec.ts",
-        "json-trie.ts",
-        "json-trie.spec.ts"
+        "src/el-trie.ts",
+        "src/puf.ts",
+        "src/unify.ts",
+        "src/slg.ts",
+        "src/json-trie.ts",
+        "tests/unify.spec.ts",
+        "tests/slg.spec.ts",
+        "tests/json-trie.spec.ts"
     ]
 }

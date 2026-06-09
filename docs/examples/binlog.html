@@ -5,7 +5,6 @@
     <title>Binlog</title>
     <link rel="stylesheet" href="//cdnjs.cloudflare.com/ajax/libs/highlight.js/9.12.0/styles/default.min.css">
     <script src="//cdnjs.cloudflare.com/ajax/libs/highlight.js/9.12.0/highlight.min.js"></script>
-    <script type="text/javascript" src="https://cdnjs.cloudflare.com/ajax/libs/require.js/2.3.5/require.min.js"></script>
     <style type="text/css">
         .graphBox {
             width: 500px;
@@ -27,13 +26,20 @@
 Bytes: <pre><code id="bytes"></code></pre>
 <br/>
 Parsed output: <div id="output"></div>
-<script type="text/javascript">
-requirejs.config({enforceDefine: true, paths: { 
-    immutable: 'https://cdnjs.cloudflare.com/ajax/libs/immutable/4.0.0/immutable.min' 
-}});
+<script type="importmap">
+{
+    "imports": {
+        "../out/src/slg": "../out/src/slg.js",
+        "../out/src/unify": "../out/src/unify.js",
+        "../out/src/puf": "../out/src/puf.js",
+        "../out/src/json-trie": "../out/src/json-trie.js",
+        "../out/src/el-trie": "../out/src/el-trie.js",
+        "immutable": "https://cdnjs.cloudflare.com/ajax/libs/immutable/5.1.3/immutable.min.js"
+    }
+}
 </script>
-<script id="code" type="text/javascript">
-requirejs(['../out/slg'], function(slg) {
+<script id="code" type="module">
+import * as slg from "../out/src/slg";
 const examples = {
     // { tag: 'leaf', value: 513 }
     "leaf": new Uint8Array([0, 1, 2]).buffer,
@@ -92,7 +98,6 @@ function render(data) {
 const input = document.getElementById('input');
 input.onchange = evt => render(examples[evt.target.value]);
 render(examples[input.value]);
-});
 </script>
 <script type="text/javascript">
 document.getElementById('codeBox').innerHTML = document.getElementById('code').innerText;
