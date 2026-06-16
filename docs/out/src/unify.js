@@ -1,10 +1,13 @@
 import PUF from './puf';
 export class Variable {
+    id;
     constructor(id) {
         this.id = id;
     }
 }
 export class Substitution {
+    uf;
+    nextVariable;
     constructor(uf, nextVariable = 0) {
         this.uf = uf;
         this.nextVariable = nextVariable;
@@ -63,7 +66,7 @@ export class Substitution {
         }
     }
 }
-const primitiveObjects = [ArrayBuffer];
+export const primitiveObjects = [ArrayBuffer];
 function isPrimitiveObject(obj) {
     return primitiveObjects.some(proto => obj instanceof proto);
 }

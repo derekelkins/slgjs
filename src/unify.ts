@@ -167,7 +167,7 @@ export class Substitution<A> {
 // groundJson(vs[vs.length - 1], s);
 
 // Objects we'll treat as primitives and not attempt to ground.
-const primitiveObjects = [ArrayBuffer];
+export const primitiveObjects: Array<any> = [ArrayBuffer]; // TODO: Do I *really* want to export this?
 
 function isPrimitiveObject(obj: object): boolean {
     return primitiveObjects.some(proto => obj instanceof proto);

@@ -1,45 +1,153 @@
-import { Variable } from './unify';
+import { Variable, primitiveObjects } from './unify';
+function asJson(node) {
+    if (node === null) {
+        return null;
+    }
+    const result = {};
+    if (node.type === '.') {
+        for (const key in node.children) {
+            result[key] = asJson(node.children[key]);
+        }
+    }
+    else {
+        result[node.key] = asJson(node.child);
+    }
+}
+export function sentenceFromString(s) {
+    const components = s.split(/\.|!/);
+    if (components.length === 0) {
+        return null;
+    }
+    const first = components[0];
+    const rest = [];
+    let ix = first.length;
+    if (ix === 0) {
+        return null;
+    }
+    for (const c of components.slice(1)) {
+        rest.push({ type: s.charAt(ix), key: c });
+        if (c.length === 0) {
+            return null;
+        }
+        ix += c.length + 1;
+    }
+    return [first, rest];
+}
+export function pprintSentence(s) {
+    let acc = s[0];
+    for (const c of s[1]) {
+        acc += c.type + c.key;
+    }
+    return acc;
+}
+export function patternFromString(s, bindings) {
+    const pattern = sentenceFromString(s);
+    if (pattern === null) {
+        return null;
+    }
+    const regex = /^[A-Z]/;
+    let id = 0;
+    if (regex.test(pattern[0])) {
+        const v = new Variable(id++);
+        bindings[pattern[0]] = v;
+        pattern[0] = v;
+    }
+    const rest = pattern[1];
+    for (let i = 0; i < rest.length; ++i) {
+        const key = rest[i].key;
+        if (regex.test(key)) {
+            if (key in bindings) {
+                rest[i].key = bindings[key];
+            }
+            else {
+                const v = new Variable(id++);
+                bindings[key] = v;
+                rest[i].key = v;
+            }
+        }
+    }
+    return pattern;
+}
+export function pprintPattern(s) {
+    let acc = s[0] instanceof Variable ? `V${s[0].id}` : s[0];
+    for (const c of s[1]) {
+        acc += c.type + (c.key instanceof Variable ? `V${c.key.id}` : c.key);
+    }
+    return acc;
+}
 export class ELTrie {
+    trie;
     constructor(trie = {}) {
         this.trie = trie;
     }
+    static updateNode(parent, key, node) {
+        if (parent === null) {
+            throw 'ELTrie.updateNode on null';
+        }
+        if (node !== null) {
+            if (parent.type === '.') {
+                parent.children[key] = node;
+            }
+            else {
+                parent.key = key;
+                parent.child = node;
+            }
+        }
+        else {
+            if (parent.type === '.' && !(key in parent.children)) {
+                parent.children[key] = null;
+            }
+            else if (parent.type === '!' && parent.key !== key) {
+                parent.key = key;
+                parent.child = null;
+            }
+        }
+    }
     insert(row) {
-        let parent = this.trie;
+        const root = this.trie;
         let k = row[0];
+        let parentNode = { type: '.', children: root };
+        let curr = root[k];
         for (const c of row[1]) {
             if (c.type === '.') {
-                const curr = parent[k];
                 if (curr === null || curr === undefined) {
-                    const children = {};
-                    parent[k] = { type: '.', children };
-                    parent = children;
+                    const newNode = { type: '.', children: {} };
+                    ELTrie.updateNode(parentNode, k, newNode);
+                    parentNode = newNode;
                 }
                 else if (curr.type === '!') {
                     const children = { [curr.key]: curr.child };
-                    parent[k] = { type: '.', children };
-                    parent = children;
+                    const newNode = { type: '.', children };
+                    ELTrie.updateNode(parentNode, k, newNode);
+                    parentNode = newNode;
+                    curr = children[c.key];
                 }
                 else {
-                    parent = curr.children;
+                    parentNode = curr;
+                    curr = curr.children[c.key];
                 }
                 k = c.key;
             }
             else {
-                const curr = parent[k];
-                if (curr === null || curr === undefined || curr.type === '.') {
-                    const child = { type: '!', key: k, child: null };
-                    parent[k] = child;
-                    parent = child;
+                if (curr === null || curr === undefined) {
+                    const newNode = { type: '!', key: c.key, child: null };
+                    ELTrie.updateNode(parentNode, k, newNode);
+                    parentNode = newNode;
+                }
+                else if (curr.type === '.') {
+                    const newNode = { type: '!', key: c.key, child: curr.children[c.key] };
+                    ELTrie.updateNode(parentNode, k, newNode);
+                    parentNode = newNode;
+                    curr = newNode.child;
                 }
                 else {
-                    parent = curr;
+                    parentNode = curr;
+                    curr = curr.key === c.key ? curr.child : null;
                 }
-                k = 'child';
+                k = c.key;
             }
         }
-        if (!(k in parent)) {
-            parent[k] = null;
-        }
+        ELTrie.updateNode(parentNode, k, null);
     }
     remove(row) {
         let parent = this.trie;
@@ -62,6 +170,173 @@ export class ELTrie {
             }
         }
         delete parent[k];
+    }
+    minus(other) {
+        for (const s of other.enumerate()) {
+            this.remove(s);
+        }
+    }
+    includes(s) {
+        let curr = this.trie[s[0]];
+        if (curr === undefined) {
+            return false;
+        }
+        for (const c of s[1]) {
+            if (curr === undefined || curr === null) {
+                return false;
+            }
+            if (curr.type === '.') {
+                if (c.type === '.') {
+                    curr = curr.children[c.key];
+                }
+                else {
+                    if (Object.keys(curr.children).length !== 1) {
+                        return false;
+                    }
+                    curr = curr.children[c.key];
+                }
+            }
+            else {
+                if (curr.key !== c.key) {
+                    return false;
+                }
+                curr == curr.child;
+            }
+        }
+        return curr !== undefined;
+    }
+    clone() {
+        const result = new ELTrie();
+        for (const s of this.enumerate()) {
+            result.insert(s);
+        }
+        return result;
+    }
+    merge(other) {
+        for (const rKey in other.trie) {
+            ELTrie.mergeRec(n => this.trie[rKey] = n, this.trie[rKey], other.trie[rKey]);
+        }
+    }
+    static mergeRec(update, thisNode, otherNode) {
+        if (thisNode === undefined || thisNode === null) {
+            update(otherNode);
+            return;
+        }
+        if (otherNode === null) {
+            return;
+        }
+        if (thisNode.type === '!') {
+            if (otherNode.type === '!') {
+                if (thisNode.key === otherNode.key) {
+                    ELTrie.mergeRec(n => thisNode.child = n, thisNode.child, otherNode.child);
+                }
+                else {
+                    update(otherNode);
+                }
+            }
+            else {
+                const rKey = thisNode.key;
+                const otherChild = otherNode.children[rKey];
+                if (otherChild === undefined) {
+                    otherNode.children[rKey] = thisNode.child;
+                }
+                update(otherNode);
+            }
+        }
+        else {
+            if (otherNode.type === '!') {
+                update(otherNode);
+            }
+            else {
+                const otherChildren = otherNode.children;
+                const thisChildren = thisNode.children;
+                for (const rKey in otherChildren) {
+                    ELTrie.mergeRec(n => thisChildren[rKey] = n, thisChildren[rKey], otherChildren[rKey]);
+                }
+            }
+        }
+    }
+    prefix(s) {
+        let subTrie = { type: '.', children: this.trie };
+        const cs = s[1];
+        for (let i = cs.length - 1; i >= 0; --i) {
+            const c = cs[i];
+            if (c.type === '.') {
+                subTrie = { type: '.', children: { [c.key]: subTrie } };
+            }
+            else {
+                subTrie = { type: '!', key: c.key, child: subTrie };
+            }
+        }
+        return new ELTrie({ [s[0]]: subTrie });
+    }
+    *enumerate() {
+        const thisTrie = this.trie;
+        for (const k in thisTrie) {
+            for (const ks of ELTrie.enumerateRec([], thisTrie[k])) {
+                yield [k, ks];
+            }
+        }
+    }
+    static *enumerateRec(ks, curr) {
+        if (curr === null) {
+            yield ks.slice();
+            return;
+        }
+        if (curr.type === '.') {
+            for (const k in curr.children) {
+                ks.push({ type: '.', key: k });
+                yield* ELTrie.enumerateRec(ks, curr.children[k]);
+                ks.pop();
+            }
+        }
+        else {
+            ks.push({ type: '!', key: curr.key });
+            yield* ELTrie.enumerateRec(ks, curr.child);
+            ks.pop();
+        }
+    }
+    *enumerateSubtrie(s) {
+        const subtrie = this.findSubtrie(s);
+        if (subtrie === null) {
+            return;
+        }
+        for (const pcs of ELTrie.enumerateRec([], subtrie)) {
+            yield [pcs[0].key, pcs.slice(1)];
+        }
+    }
+    subtrieAsJson(s) {
+        const subtrie = this.findSubtrie(s);
+        return asJson(subtrie);
+    }
+    findSubtrie(s) {
+        let curr = this.trie[s[0]];
+        if (curr === undefined) {
+            return null;
+        }
+        for (const c of s[1]) {
+            if (curr === null) {
+                break;
+            }
+            if (curr.type === '.') {
+                curr = curr.children[c.key];
+                if (curr === undefined) {
+                    return null;
+                }
+            }
+            else {
+                if (curr.key === c.key) {
+                    curr = curr.child;
+                }
+                else {
+                    return null;
+                }
+            }
+        }
+        return curr;
+    }
+    dump() {
+        return Array.from(this.enumerate()).map(pprintSentence).join('\n');
     }
     *match(pat, sub) {
         const root = this.trie;
@@ -86,7 +361,7 @@ export class ELTrie {
             yield sub;
             return;
         }
-        if (curr === null) {
+        if (curr === undefined || curr === null) {
             return;
         }
         const type = row[ix].type;
@@ -109,7 +384,7 @@ export class ELTrie {
         else {
             if (curr.type === '.') {
                 const next = curr.children[kv];
-                if (type === '!' && Object.keys(curr.children).length !== 1) {
+                if (next === undefined || type === '!' && Object.keys(curr.children).length !== 1) {
                     return;
                 }
                 yield* ELTrie.matchRec(row, ix + 1, sub, next);
@@ -165,7 +440,7 @@ export class ELTrie {
         else {
             if (curr.type === '.') {
                 const next = curr.children[kv];
-                if (type === '!' && Object.keys(curr.children).length !== 1) {
+                if (next === undefined || type === '!' && Object.keys(curr.children).length !== 1) {
                     return;
                 }
                 ELTrie.matchContRec(row, ix + 1, sub, next, k);
@@ -175,5 +450,14 @@ export class ELTrie {
             }
         }
     }
+    overlay(retractions, insertions) {
+        const result = this.clone();
+        result.minus(retractions);
+        for (const row of insertions.enumerate()) {
+            result.insert(row);
+        }
+        return result;
+    }
 }
+primitiveObjects.push(ELTrie);
 //# sourceMappingURL=el-trie.js.map

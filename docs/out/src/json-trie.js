@@ -14,6 +14,7 @@ function convert(type, val) {
     return val;
 }
 export class JsonTrie {
+    trie;
     constructor(trie = {}) {
         this.trie = trie;
     }
@@ -820,6 +821,7 @@ export class JsonTrie {
     }
 }
 export class JsonTrieTerm {
+    trie;
     constructor(trie = {}) {
         this.trie = trie;
     }

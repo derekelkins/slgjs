@@ -49,11 +49,14 @@ type CPS<A> = (k: (value: A) => void) => void;
 /**
  * A monad for logic programming given `V`-valued [[Substitution]]s and returning `A`s.
  *
- * Conceptually, this *should* be something like Haskell's: `ReaderT Scheduler (StateT (Substitution v) (Cont () a))`
- * but what it *actually* is is: `ReaderT Scheduler (ReaderT (Substitution v) (Cont () a))`. However,
- * `a = Substitution v` in the latter, corresponds to `a = ()` in the former. Most of the time, this latter view
- * is what's being implicitly taken, but occasionally the extra flexibility is used. `seq` is the monadic bind
- * restricted to the case where the first argument has `()` return type.
+ * Conceptually, this *should* be something like Haskell's:
+ * `ReaderT Scheduler (StateT (Substitution v) (Cont () a))`
+ * but what it *actually* is is:
+ * `ReaderT Scheduler (ReaderT (Substitution v) (Cont () a))`.
+ * However, `a = Substitution v` in the latter, corresponds to `a = ()` in the former.
+ * Most of the time, this latter view is what's being implicitly taken, but occasionally
+ * the extra flexibility is used. `seq` is the monadic bind restricted to the case where
+ * the first argument has `()` return type.
  */
 export type LP<V, A> = (scheduler: Scheduler) => (sub: Substitution<V>) => CPS<A>;
 
@@ -1728,6 +1731,13 @@ export class MaxLattice extends BaseLattice<number> {
 }
 
 /**
+ * Monadic bind.
+ */
+export function andThen<V, A, B>(m: LP<V, A>, f: (a: A) => LP<V, B>): LP<V, B> {
+    return gen => s => k => m(gen)(s)(a => f(a)(gen)(s)(k));
+}
+
+/**
  * Sequences two computations. See the discussion at [[LP]].
  * If `A = Substitution<V>`, this is essentially `conj(m1, m2)`.
  */
@@ -1746,7 +1756,7 @@ export function fail<V, A>(): LP<V, A> {
  * Monadic unit, what Haskell calls `return`. Simply makes a computation
  * that returns `val`.
  */
-function succeedWith<V, A>(val: A): LP<V, A> {
+export function succeedWith<V, A>(val: A): LP<V, A> {
     return _gen => _s => k => k(val);
 }
 
@@ -1754,7 +1764,7 @@ function succeedWith<V, A>(val: A): LP<V, A> {
  * Makes a computation that returns the result of [[groundJson]] applied
  * to `val`.
  */
-function ground(val: JsonTerm): LP<JsonTerm, JsonTerm> {
+export function ground(val: JsonTerm): LP<JsonTerm, JsonTerm> {
     return _gen => s => k => k(groundJson(val, s));
 }
 
@@ -1762,7 +1772,7 @@ function ground(val: JsonTerm): LP<JsonTerm, JsonTerm> {
  * Makes a computation that returns the result of [[completelyGroundJson]] applied
  * to `val`.
  */
-function completelyGround(val: JsonTerm): LP<JsonTerm, Json> {
+export function completelyGround(val: JsonTerm): LP<JsonTerm, Json> {
     return _gen => s => k => k(completelyGroundJson(val, s));
 }
 
@@ -1869,6 +1879,22 @@ export function fresh<V, A>(body: (...vs: Array<Variable>) => LP<V, A>): LP<V, A
 }
 
 /**
+ * Replaces [[Variable]]s in t with fresh variables. It will replace [[Variable]]s even if they
+ * are bound. If that is undesired, use [[ground]] first. A typical use-case has t being a pattern
+ * that you will match against multiple times.
+ *
+ * @param t [[JsonTerm]] whose variables will be replaced with fresh variables.
+ * @param body A function that is passed the a copy of t with fresh variables.
+ * See [[refreshJson]].
+ */
+export function freshen<V, A>(t: JsonTerm, body: (t2: JsonTerm) => LP<V, A>): LP<V, A> {
+    return gen => s => k => {
+        const [t2, s2] = refreshJson(t, s);
+        body(t2)(gen)(s2)(k);
+    };
+}
+
+/**
  * A computation which produces `count` fresh variables and passes them to the conjunction of `body`.
  */
 export function clauseN<V>(count: number, body: (...vs: Array<Variable>) => Array<LPSub<V>>): LPSub<V> {
@@ -1896,6 +1922,19 @@ export function unify(x: JsonTerm, y: JsonTerm): LPTerm {
         const s2 = unifyJson(x, y, s);
         if(s2 !== null) {
             return k(s2);
+        }
+    };
+}
+
+/**
+ * A computation that fails if `unifyJson(x, y)` succeeds.
+ * See [[unifyJson]].
+ */
+export function unificationAsFailure(x: JsonTerm, y: JsonTerm): LPTerm {
+    return _gen => s => k => {
+        const s2 = unifyJson(x, y, s);
+        if (s2 === null) {
+            return k(s);
         }
     };
 }
@@ -1949,7 +1988,7 @@ function runLP<V, A>(sched: Scheduler, m: LP<V, A>, k: (a: A) => void): void {
 /**
  * Runs an [[LP]] computation `m` calling `k` each time it succeeds.
  */
-function run<V, A>(m: LP<V, A>, k: (a: A) => void): void {
+export function run<V, A>(m: LP<V, A>, k: (a: A) => void): void {
     const sched = new TopLevelScheduler();
     runLP(sched, m, k);
     return sched.execute();

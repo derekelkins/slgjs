@@ -808,7 +808,7 @@ describe('same generation', () => {
         [543,576], [543,565], [544,572], [544,565], [545,553], [545,554],
         [546,556], [546,574], [547,553], [547,575], [548,571], [548,573],
         [549,556], [549,574], [550,575], [550,555], [551,558], [551,569],
-        [552,569], [552,564]]
+        [552,569], [552,564]];
 
     test('large example with TrieEdbPredicate', () => {
         const cyl: Predicate = TrieEdbPredicate.fromArray(largeSgExampleData);

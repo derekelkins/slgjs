@@ -1,4 +1,7 @@
 export class Variable {
+    id;
+    value;
+    isBound;
     static create(id) { return new Variable(id); }
     constructor(id, value, isBound = false) {
         this.id = id;
@@ -12,6 +15,8 @@ export class Variable {
     }
 }
 export class EphemeralUnionFind {
+    ranks;
+    parents;
     constructor(initialCapacity = 10) {
         const rs = this.ranks = new Array(initialCapacity);
         const ps = this.parents = new Array(initialCapacity);
@@ -83,6 +88,7 @@ export class EphemeralUnionFind {
     }
 }
 class ArrayCell {
+    contents;
     constructor(contents) {
         this.contents = contents;
     }
@@ -94,6 +100,8 @@ class ArrayCell {
     }
 }
 class PersistentImmediateArray {
+    baseArray;
+    init;
     constructor(baseArray, init) {
         this.baseArray = baseArray;
         this.init = init;
@@ -138,6 +146,8 @@ class PersistentImmediateArray {
     }
 }
 class SemiPersistentImmediateArray {
+    baseArray;
+    init;
     constructor(baseArray, init) {
         this.baseArray = baseArray;
         this.init = init;
@@ -181,6 +191,9 @@ class SemiPersistentImmediateArray {
     }
 }
 class DiffArray {
+    index;
+    value;
+    baseArray;
     constructor(index, value, baseArray) {
         this.index = index;
         this.value = value;
@@ -207,6 +220,7 @@ class DiffArray {
     }
 }
 class InvalidArray {
+    static IT = new InvalidArray();
     constructor() { }
     get(_t, _index) {
         throw new Error('Attempt to access Invalid semi-persistent array.');
@@ -224,8 +238,9 @@ class InvalidArray {
         throw new Error('Attempt to rerootAux Invalid semi-persistent array.');
     }
 }
-InvalidArray.IT = new InvalidArray();
 export default class PersistentUnionFind {
+    ranks;
+    parents;
     static createPersistent(initialCapacity) {
         const ranks = new Array(initialCapacity);
         const reps = new Array(initialCapacity);

@@ -3,10 +3,9 @@ import { JsonTrie, JsonTrieTerm } from './json-trie';
 import { ELTrie } from './el-trie';
 import * as im from 'immutable';
 class TopLevelScheduler {
-    constructor() {
-        this.processes = [];
-        this.globalEnv = { generatorCount: 0, topOfCompletionStack: null, sdgEdges: [] };
-    }
+    processes = [];
+    globalEnv = { generatorCount: 0, topOfCompletionStack: null, sdgEdges: [] };
+    constructor() { }
     push(process) {
         this.processes.push(process);
     }
@@ -22,6 +21,17 @@ class TopLevelScheduler {
     dependNegativelyOn(_gen) { }
 }
 class Generator {
+    globalEnv;
+    processes = [];
+    prevGenerator;
+    selfId;
+    directLink;
+    completionListeners = [];
+    successors = {};
+    negativeSuccessors = {};
+    sccIndex = -1;
+    sccLowLink = -1;
+    onSccStack = false;
     get isComplete() { return this.processes === null; }
     cleanup() {
         this.processes = null;
@@ -29,13 +39,6 @@ class Generator {
         this.negativeSuccessors = null;
     }
     constructor(scheduler) {
-        this.processes = [];
-        this.completionListeners = [];
-        this.successors = {};
-        this.negativeSuccessors = {};
-        this.sccIndex = -1;
-        this.sccLowLink = -1;
-        this.onSccStack = false;
         const gEnv = this.globalEnv = scheduler.globalEnv;
         this.selfId = gEnv.generatorCount++;
         this.directLink = this.selfId;
@@ -186,12 +189,10 @@ class Generator {
     }
 }
 class TableGenerator extends Generator {
-    constructor(scheduler) {
-        super(scheduler);
-        this.consumers = [];
-        this.answerSet = JsonTrieTerm.create();
-        this.table = [];
-    }
+    consumers = [];
+    answerSet = JsonTrieTerm.create();
+    table = [];
+    constructor(scheduler) { super(scheduler); }
     static create(body, sched, count, s0) {
         const gen = new TableGenerator(sched);
         gen.push(() => body(gen)(s0)(s => gen.insertAnswer(count, s)));
@@ -290,6 +291,7 @@ class TableGenerator extends Generator {
     }
 }
 export class TrieEdbPredicate {
+    trie;
     constructor(trie) {
         this.trie = trie;
     }
@@ -322,6 +324,7 @@ export class TrieEdbPredicate {
     }
 }
 export class ELTrieEdbPredicate {
+    trie;
     constructor(trie) {
         this.trie = trie;
     }
@@ -352,6 +355,7 @@ export class ELTrieEdbPredicate {
     }
 }
 export class EdbPredicate {
+    table;
     constructor(table) {
         this.table = table;
     }
@@ -412,6 +416,7 @@ export class EdbPredicate {
     }
 }
 export class BlobEdbPredicate {
+    blob;
     constructor(blob) {
         this.blob = blob;
     }
@@ -443,7 +448,7 @@ export class BlobEdbPredicate {
             if (!(valuesVal instanceof Variable || valuesVal instanceof ArrayBuffer)) {
                 return null;
             }
-            return Object.assign(Object.assign({}, val), { offset: offsetVal, length: lengthVal, values: valuesVal });
+            return { ...val, offset: offsetVal, length: lengthVal, values: valuesVal };
         }
     }
     looseMatch(row) {
@@ -486,6 +491,7 @@ export class BlobEdbPredicate {
     }
 }
 export class UntabledPredicate {
+    body;
     constructor(body) {
         this.body = body;
     }
@@ -494,9 +500,10 @@ export class UntabledPredicate {
     }
 }
 export class TabledPredicate {
+    body;
+    generators = JsonTrieTerm.create();
     constructor(body) {
         this.body = body;
-        this.generators = JsonTrieTerm.create();
     }
     getGenerator(row, sched) {
         let vs = null;
@@ -609,11 +616,13 @@ export class TabledPredicate {
     }
 }
 class GroupGenerator extends Generator {
+    inject;
+    mult;
+    answerSet = JsonTrieTerm.create();
     constructor(inject, mult, scheduler) {
         super(scheduler);
         this.inject = inject;
         this.mult = mult;
-        this.answerSet = JsonTrieTerm.create();
     }
     static create(inject, mult, body, sched, count, valVar, s0) {
         const gen = new GroupGenerator(inject, mult, sched);
@@ -665,6 +674,8 @@ class GroupGenerator extends Generator {
     }
 }
 class GroupedPredicateGroup {
+    groups;
+    body;
     constructor(groups, body) {
         this.groups = groups;
         this.body = body;
@@ -732,9 +743,10 @@ class GroupedPredicateGroup {
     }
 }
 export class GroupedPredicate {
+    body;
+    generators = JsonTrieTerm.create();
     constructor(body) {
         this.body = body;
-        this.generators = JsonTrieTerm.create();
     }
     getGenerator(row, acc, sched) {
         let vs = null;
@@ -800,12 +812,16 @@ export class GroupedPredicate {
     }
 }
 class LatticeGenerator extends Generator {
+    join;
+    eq;
+    earlyComplete;
+    consumers = [];
+    accumulator;
     constructor(bottom, join, eq, earlyComplete, scheduler) {
         super(scheduler);
         this.join = join;
         this.eq = eq;
         this.earlyComplete = earlyComplete;
-        this.consumers = [];
         this.accumulator = bottom;
     }
     static create(bottom, join, eq, body, sched) {
@@ -859,9 +875,10 @@ class LatticeGenerator extends Generator {
     }
 }
 class BaseLattice {
+    body;
+    generators = JsonTrieTerm.create();
     constructor(body) {
         this.body = body;
-        this.generators = JsonTrieTerm.create();
     }
     join(In, Out) {
         return { for: row => this.forThen(row, (v, k, s, g) => {
@@ -1046,19 +1063,22 @@ export class MaxLattice extends BaseLattice {
         return new MinLattice(row => this.forThen(row, (n, k, _) => k(-n)));
     }
 }
+export function andThen(m, f) {
+    return gen => s => k => m(gen)(s)(a => f(a)(gen)(s)(k));
+}
 export function seq(m1, m2) {
     return gen => s => k => m1(gen)(s)(s => m2(gen)(s)(k));
 }
 export function fail() {
     return _gen => _s => _k => void (0);
 }
-function succeedWith(val) {
+export function succeedWith(val) {
     return _gen => _s => k => k(val);
 }
-function ground(val) {
+export function ground(val) {
     return _gen => s => k => k(groundJson(val, s));
 }
-function completelyGround(val) {
+export function completelyGround(val) {
     return _gen => s => k => k(completelyGroundJson(val, s));
 }
 export function apply(f) {
@@ -1076,7 +1096,7 @@ function applySoft(f) {
     };
 }
 export function setField(field, value) {
-    return applySoft((x) => (Object.assign(Object.assign({}, x), { [field]: value })));
+    return applySoft((x) => ({ ...x, [field]: value }));
 }
 export function guard(pred) {
     return In => _gen => s => k => pred(completelyGroundJson(In, s)) ? k(s) : void (0);
@@ -1121,6 +1141,12 @@ export function freshN(count, body) {
 export function fresh(body) {
     return freshN(body.length, body);
 }
+export function freshen(t, body) {
+    return gen => s => k => {
+        const [t2, s2] = refreshJson(t, s);
+        body(t2)(gen)(s2)(k);
+    };
+}
 export function clauseN(count, body) {
     return gen => s => k => {
         const t = s.fresh(count);
@@ -1138,6 +1164,14 @@ export function unify(x, y) {
         }
     };
 }
+export function unificationAsFailure(x, y) {
+    return _gen => s => k => {
+        const s2 = unifyJson(x, y, s);
+        if (s2 === null) {
+            return k(s);
+        }
+    };
+}
 export function looseUnify(x, y) {
     return _gen => s => k => {
         const s2 = looseUnifyJson(x, y, s);
@@ -1152,7 +1186,7 @@ export function rule(...alternatives) {
 function runLP(sched, m, k) {
     return sched.push(() => m(sched)(Substitution.emptyPersistent())(k));
 }
-function run(m, k) {
+export function run(m, k) {
     const sched = new TopLevelScheduler();
     runLP(sched, m, k);
     return sched.execute();
@@ -1197,6 +1231,7 @@ export function grouped(body) {
     return new GroupedPredicate(body);
 }
 class UntabledDCGPredicate {
+    body;
     constructor(body) {
         this.body = untabled(body);
     }
@@ -1205,6 +1240,7 @@ class UntabledDCGPredicate {
     }
 }
 class TabledDCGPredicate {
+    body;
     constructor(body) {
         this.body = tabled(body);
     }

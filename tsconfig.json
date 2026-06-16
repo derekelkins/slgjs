@@ -7,10 +7,10 @@
         "alwaysStrict": true,
         "strict": true,
         "noUnusedLocals": false,
-        "target": "es6",
+        "target": "es2022",
         "outDir": "docs/out",
         "lib": [
-            "es6",
+            "ES2022",
             "dom"
         ],
         "types": ["jest"]
