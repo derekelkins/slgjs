@@ -23,7 +23,11 @@ interface Scheduler {
 
 class TopLevelScheduler implements Scheduler {
     private processes: Queue<() => void> = [];
-    readonly globalEnv: GlobalEnvironment = {generatorCount: 0, topOfCompletionStack: null, sdgEdges: []};
+    readonly globalEnv: GlobalEnvironment = {
+        generatorCount: 0,
+        topOfCompletionStack: null,
+        sdgEdges: []
+    };
     constructor() { }
 
     push(process: () => void): void {
@@ -442,12 +446,12 @@ export interface Predicate {
     match(row: JsonTerm): LPTerm;
 }
 
-interface NonMonotonicPredicate extends Predicate {
+export interface NonMonotonicPredicate extends Predicate {
     notMatch(row: JsonTerm): LPTerm;
     //arrayOf(result: JsonTerm): LPTerm;
 }
 
-interface MutablePredicate extends Predicate {
+export interface MutablePredicate extends Predicate {
     /**
      * Inserts a value into the predicate.
      * @param row The [[Json]] value to add if it doesn't already exist.
@@ -485,6 +489,10 @@ export class TrieEdbPredicate implements NonMonotonicPredicate, MutablePredicate
             trie.insert(rows[i], null);
         }
         return new TrieEdbPredicate(trie);
+    }
+
+    contains(row: Json): boolean {
+        return this.trie.contains(row);
     }
 
     assert(row: Json): void {
@@ -1761,6 +1769,13 @@ export function succeedWith<V, A>(val: A): LP<V, A> {
 }
 
 /**
+ * Does nothing and returns the [[Substitution]] that is the state. Equivalent, to `conj()`.
+ */
+export function succeed(): LPTerm {
+    return _ => s => k => k(s);
+}
+
+/**
  * Makes a computation that returns the result of [[groundJson]] applied
  * to `val`.
  */
@@ -1914,6 +1929,38 @@ export function clause<V>(body: (...vs: Array<Variable>) => Array<LPSub<V>>): LP
 }
 
 /**
+ * Computes the transitive closure of a binary relation.
+ * @param r The binary relation to compute the transitive closure of
+ * @returns A binary relation that is the transitive closure of r.
+ */
+export function transitiveClosure(
+    r: (x: JsonTerm, y: JsonTerm) => LPTerm
+): (x: JsonTerm, y: JsonTerm) => LPTerm {
+    const tr = tabled(([X, Y]) => rule(
+        () => [r(X, Y)],
+        (Z) => [tr.match([X, Z]), tr.match([Z, Y])]
+    ));
+    return (x, y) => tr.match([x, y]);
+}
+
+/**
+ * Transform an [[LPTerm]] into one that succeeds at most once.
+ * @param m The underlying [[LPTerm]]
+ * @returns An [[LPTerm]] that succeeds at most once.
+ */
+export function once(m: LPTerm): LPTerm {
+    return gen => s => k => {
+        let hasSucceeded = false;
+        m(gen)(s)(a => {
+            if (hasSucceeded) { return; }
+            hasSucceeded = true;
+            // TODO: Figure out a better way than this.
+            k(a);
+        });
+    };
+}
+
+/**
  * A computation that succeeds if `unifyJson(x, y)` does.
  * See [[unifyJson]].
  */
@@ -2002,9 +2049,64 @@ export function runQ(body: (q: Variable) => LPTerm, k: (a: JsonTerm) => void): v
     return run(fresh(Q => seq(body(Q), ground(Q))), k);
 }
 
-function toArray<V, A>(m: LP<V, A>): Array<A> {
+export function toArray<V, A>(m: LP<V, A>): Array<A> {
     const result: Array<A> = [];
     run(m, a => result.push(a));
+    return result;
+}
+
+export function atMostOnce<V, A>(m: LP<V, A>, k: (a: A) => void): void {
+    let hasSucceeded = false;
+    run(m, a => {
+        if (hasSucceeded) {
+            throw 'atMostOnce executed more than once';
+        }
+        hasSucceeded = true;
+        k(a);
+    });
+}
+
+export function atLeastOnce<V, A>(m: LP<V, A>, k: (a: A) => void): void {
+    let hasSucceeded = false;
+    run(m, a => {
+        hasSucceeded = true;
+        k(a);
+    });
+    if (!hasSucceeded) {
+        throw "atLeastOnce didn't return a value";
+    }
+}
+
+export function exactlyOnce<V, A>(m: LP<V, A>, k: (a: A) => void): void {
+    let hasSucceeded = false;
+    run(m, a => {
+        if (hasSucceeded) {
+            throw 'exactlyOnce executed more than once';
+        }
+        hasSucceeded = true;
+        k(a);
+    });
+    if (!hasSucceeded) {
+        throw "exactlyOnce didn't return a value";
+    }
+}
+
+export function expectSingle<V, A>(m: LP<V, A>): A {
+    let result!: A;
+    exactlyOnce(m, a => { result = a; });
+    return result;
+}
+
+export function single<V, A>(m: LP<V, A>): A {
+    let result!: A;
+    const gensym = Symbol('single');
+    try {
+        atLeastOnce(m, a => { result = a; throw gensym; });
+    } catch(e) {
+        if (e !== gensym) {
+            throw e;
+        }
+    }
     return result;
 }
 
@@ -2065,6 +2167,21 @@ export function untabled(body: (row: JsonTerm) => LPTerm): UntabledPredicate {
  */
 export function grouped(body: (...groups: Array<Variable>) => (row: Variable) => LPTerm): GroupedPredicate {
     return new GroupedPredicate(body);
+}
+
+/**
+ * Executes `before` before continuing and `after` when backtracking. This is useful for
+ * implementing things like backtrackable mutable state.
+ *
+ * @param before The action to perform before continuing.
+ * @param after The action to perform when backtracking.
+ */
+export function wrap<A>(before: () => A, after: (a: A) => void): LPTerm {
+    return gen => s => k => {
+        const a = before();
+        gen.push(() => after(a));
+        k(s);
+    };
 }
 
 // TODO: Perhaps put these in a "namespace".

@@ -29,6 +29,7 @@ Parsed output: <div id="output"></div>
 <script type="importmap">
 {
     "imports": {
+        "slgjs": "../out/src/main.js",
         "../out/src/slg": "../out/src/slg.js",
         "../out/src/unify": "../out/src/unify.js",
         "../out/src/puf": "../out/src/puf.js",
@@ -39,7 +40,7 @@ Parsed output: <div id="output"></div>
 }
 </script>
 <script id="code" type="module">
-import * as slg from "../out/src/slg";
+import * as slg from "slgjs";
 const examples = {
     // { tag: 'leaf', value: 513 }
     "leaf": new Uint8Array([0, 1, 2]).buffer,

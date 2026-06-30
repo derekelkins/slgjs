@@ -30,6 +30,7 @@ Subgoal Dependency Graph:
 <script type="importmap">
 {
     "imports": {
+        "slgjs": "../out/src/main.js",
         "../out/src/slg": "../out/src/slg.js",
         "../out/src/unify": "../out/src/unify.js",
         "../out/src/puf": "../out/src/puf.js",
@@ -40,7 +41,7 @@ Subgoal Dependency Graph:
 }
 </script>
 <script id="code" type="module">
-import * as slg from "../out/src/slg";
+import * as slg from "slgjs";
 function render(edges) {
     const edge = slg.facts(edges);
     const shortestPathLen = slg.MinLattice.fromLP(([S, E], Q) => path.match([S, E, Q]));

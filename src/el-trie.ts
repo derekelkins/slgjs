@@ -46,31 +46,66 @@ export type Sentence = Query<string>;
  */
 export type Pattern = Query<VarOrVal>;
 
+function componentFromString(s: string, start: number = 0): number | null {
+    const len = s.length;
+    if (start >= len) { return null; }
+    let inString = s.charAt(start) === '"' ? (++start, true) : false;
+    for (let i = start; i < len; ++i) {
+        const c = s.charAt(i);
+        if (!inString && (c === '.' || c === '!')) {
+            return i;
+        }
+        if (c === '"') {
+            ++i;
+            if (inString && (i == len || s.charAt(i) === '.' || s.charAt(i) === '!')) {
+                return i;
+            } else {
+                return null;
+            }
+        }
+        if (c === '\\') {
+            ++i;
+            if (inString && (s.charAt(i) === '"' || s.charAt(i) === '\\')) {
+                continue;
+            }
+            return null;
+        }
+    }
+    return len;
+}
+
 /**
  * TODO
  */
 export function sentenceFromString(s: string): Sentence | null {
-    const components = s.split(/\.|!/);
-    if (components.length === 0) { return null; }
-    const first = components[0];
+    let start = componentFromString(s);
+    if (start === null) { return null; }
+    const first = s.slice(0, start);
+    const len = s.length;
     const rest: Array<PathComponent<string>> = [];
-    let ix = first.length;
-    if (ix === 0) { return null; }
-    for (const c of components.slice(1)) {
-        rest.push({ type: s.charAt(ix) as '.'|'!', key: c });
-        if (c.length === 0) { return null; }
-        ix += c.length + 1;
+    while (start !== len) {
+        const type = s.charAt(start) as '.'|'!';
+        ++start;
+        const ix = componentFromString(s, start);
+        if (ix === null) { return null; }
+        const c = s.slice(start, ix);
+        rest.push({ type, key: c.charAt(0) === '"' ? JSON.parse(c) : c });
+        start = ix;
     }
     return [first, rest];
+}
+
+function escapeComponent(c: string): string {
+    return /\s|\.|!|"/.test(c) ? JSON.stringify(c) : c;
 }
 
 /**
  * TODO
  */
 export function pprintSentence(s: Sentence): string {
-    let acc = s[0];
+    let acc = escapeComponent(s[0]);
     for (const c of s[1]) {
-        acc += c.type + c.key;
+        acc += c.type + escapeComponent(c.key);
     }
     return acc;
 }
@@ -113,9 +148,9 @@ export function patternFromString(s: string, bindings: Bindings): Pattern | null
  * TODO
  */
 export function pprintPattern(s: Pattern): string {
-    let acc = s[0] instanceof Variable ? `V${s[0].id}` : s[0];
+    let acc = s[0] instanceof Variable ? `V${s[0].id}` : escapeComponent(s[0]);
     for (const c of s[1]) {
-        acc += c.type + (c.key instanceof Variable ? `V${c.key.id}` : c.key);
+        acc += c.type + (c.key instanceof Variable ? `V${c.key.id}` : escapeComponent(c.key));
     }
     return acc;
 }
@@ -123,7 +158,21 @@ export function pprintPattern(s: Pattern): string {
 /**
  * TODO
  */
-export class ELTrie {
+export interface ReadOnlyELTrie {
+    includes(s: Sentence): boolean;
+    enumerate(): Iterable<Sentence>;
+    enumerateSubtrie(s: Sentence): Iterable<Sentence>;
+    match(pat: Pattern, sub: Substitution<string>): Iterable<Substitution<string>>;
+    matchCont(pat: Pattern, sub: Substitution<string>, k: (s: Substitution<string>) => void): void;
+    prefix(s: Sentence): ReadOnlyELTrie;
+    clone(): ELTrie;
+    dump(): string;
+}
+
+/**
+ * TODO
+ */
+export class ELTrie implements ReadOnlyELTrie {
     constructor(private readonly trie: ELTrieRoot = {}) {}
 
     private static updateNode(parent: ELTrieNode, key: string, node: ELTrieNode): void {
@@ -217,7 +266,7 @@ export class ELTrie {
      * TODO
      */
     // TODO: Optimize.
-    minus(other: ELTrie): void {
+    minus(other: ReadOnlyELTrie): void {
         for (const s of other.enumerate()) {
             this.remove(s);
         }
@@ -525,7 +574,7 @@ export class ELTrie {
      * @param insertions Elements to speculatively add to this.
      * @returns A version of this with elements from retractions removed and insertions added.
      */
-    overlay(retractions: ELTrie, insertions: ELTrie): ELTrie {
+    overlay(retractions: ReadOnlyELTrie, insertions: ReadOnlyELTrie): ELTrie {
         const result = this.clone();
         result.minus(retractions);
         for (const row of insertions.enumerate()) {

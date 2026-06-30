@@ -4,7 +4,11 @@ import { ELTrie } from './el-trie';
 import * as im from 'immutable';
 class TopLevelScheduler {
     processes = [];
-    globalEnv = { generatorCount: 0, topOfCompletionStack: null, sdgEdges: [] };
+    globalEnv = {
+        generatorCount: 0,
+        topOfCompletionStack: null,
+        sdgEdges: []
+    };
     constructor() { }
     push(process) {
         this.processes.push(process);
@@ -302,6 +306,9 @@ export class TrieEdbPredicate {
             trie.insert(rows[i], null);
         }
         return new TrieEdbPredicate(trie);
+    }
+    contains(row) {
+        return this.trie.contains(row);
     }
     assert(row) {
         this.trie.insert(row, null);
@@ -1075,6 +1082,9 @@ export function fail() {
 export function succeedWith(val) {
     return _gen => _s => k => k(val);
 }
+export function succeed() {
+    return _ => s => k => k(s);
+}
 export function ground(val) {
     return _gen => s => k => k(groundJson(val, s));
 }
@@ -1156,6 +1166,22 @@ export function clauseN(count, body) {
 export function clause(body) {
     return clauseN(body.length, body);
 }
+export function transitiveClosure(r) {
+    const tr = tabled(([X, Y]) => rule(() => [r(X, Y)], (Z) => [tr.match([X, Z]), tr.match([Z, Y])]));
+    return (x, y) => tr.match([x, y]);
+}
+export function once(m) {
+    return gen => s => k => {
+        let hasSucceeded = false;
+        m(gen)(s)(a => {
+            if (hasSucceeded) {
+                return;
+            }
+            hasSucceeded = true;
+            k(a);
+        });
+    };
+}
 export function unify(x, y) {
     return _gen => s => k => {
         const s2 = unifyJson(x, y, s);
@@ -1194,9 +1220,60 @@ export function run(m, k) {
 export function runQ(body, k) {
     return run(fresh(Q => seq(body(Q), ground(Q))), k);
 }
-function toArray(m) {
+export function toArray(m) {
     const result = [];
     run(m, a => result.push(a));
+    return result;
+}
+export function atMostOnce(m, k) {
+    let hasSucceeded = false;
+    run(m, a => {
+        if (hasSucceeded) {
+            throw 'atMostOnce executed more than once';
+        }
+        hasSucceeded = true;
+        k(a);
+    });
+}
+export function atLeastOnce(m, k) {
+    let hasSucceeded = false;
+    run(m, a => {
+        hasSucceeded = true;
+        k(a);
+    });
+    if (!hasSucceeded) {
+        throw "atLeastOnce didn't return a value";
+    }
+}
+export function exactlyOnce(m, k) {
+    let hasSucceeded = false;
+    run(m, a => {
+        if (hasSucceeded) {
+            throw 'exactlyOnce executed more than once';
+        }
+        hasSucceeded = true;
+        k(a);
+    });
+    if (!hasSucceeded) {
+        throw "exactlyOnce didn't return a value";
+    }
+}
+export function expectSingle(m) {
+    let result;
+    exactlyOnce(m, a => { result = a; });
+    return result;
+}
+export function single(m) {
+    let result;
+    const gensym = Symbol('single');
+    try {
+        atLeastOnce(m, a => { result = a; throw gensym; });
+    }
+    catch (e) {
+        if (e !== gensym) {
+            throw e;
+        }
+    }
     return result;
 }
 export function toArrayQ(body) {
@@ -1229,6 +1306,13 @@ export function untabled(body) {
 }
 export function grouped(body) {
     return new GroupedPredicate(body);
+}
+export function wrap(before, after) {
+    return gen => s => k => {
+        const a = before();
+        gen.push(() => after(a));
+        k(s);
+    };
 }
 class UntabledDCGPredicate {
     body;

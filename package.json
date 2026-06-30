@@ -2,7 +2,9 @@
   "name": "slgjs",
   "version": "1.1.0",
   "description": "An implementation of tabled logic programming embedded in TypeScript.",
-  "main": "slg.js",
+  "main": "dist/main.js",
+  "module": "dist/main.mjs",
+  "types": "dist/main.d.ts",
   "dependencies": {
     "immutable": "^5.1.6"
   },
@@ -10,12 +12,13 @@
     "@jest/globals": "^30.4.1",
     "jest": "^30.4.2",
     "ts-jest": "^29.4.11",
+    "tsup": "^8.5.1",
     "typedoc": "^0.28.19",
     "typescript": "^6.0.3"
   },
   "scripts": {
     "test": "jest",
-    "build": "tsc",
+    "build": "tsup",
     "builddocs": "typedoc --name SLGJS --out docs/doc --entryPointStrategy expand --exclude 'node_modules/**' --exclude 'docs/**' ."
   },
   "author": "Derek Elkins",

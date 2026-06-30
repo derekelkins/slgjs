@@ -13,30 +13,64 @@ function asJson(node) {
         result[node.key] = asJson(node.child);
     }
 }
-export function sentenceFromString(s) {
-    const components = s.split(/\.|!/);
-    if (components.length === 0) {
+function componentFromString(s, start = 0) {
+    const len = s.length;
+    if (start >= len) {
         return null;
     }
-    const first = components[0];
-    const rest = [];
-    let ix = first.length;
-    if (ix === 0) {
-        return null;
-    }
-    for (const c of components.slice(1)) {
-        rest.push({ type: s.charAt(ix), key: c });
-        if (c.length === 0) {
+    let inString = s.charAt(start) === '"' ? (++start, true) : false;
+    for (let i = start; i < len; ++i) {
+        const c = s.charAt(i);
+        if (!inString && (c === '.' || c === '!')) {
+            return i;
+        }
+        if (c === '"') {
+            ++i;
+            if (inString && (i == len || s.charAt(i) === '.' || s.charAt(i) === '!')) {
+                return i;
+            }
+            else {
+                return null;
+            }
+        }
+        if (c === '\\') {
+            ++i;
+            if (inString && (s.charAt(i) === '"' || s.charAt(i) === '\\')) {
+                continue;
+            }
             return null;
         }
-        ix += c.length + 1;
+    }
+    return len;
+}
+export function sentenceFromString(s) {
+    let start = componentFromString(s);
+    if (start === null) {
+        return null;
+    }
+    const first = s.slice(0, start);
+    const len = s.length;
+    const rest = [];
+    while (start !== len) {
+        const type = s.charAt(start);
+        ++start;
+        const ix = componentFromString(s, start);
+        if (ix === null) {
+            return null;
+        }
+        const c = s.slice(start, ix);
+        rest.push({ type, key: c.charAt(0) === '"' ? JSON.parse(c) : c });
+        start = ix;
     }
     return [first, rest];
 }
+function escapeComponent(c) {
+    return /\s|\.|!|"/.test(c) ? JSON.stringify(c) : c;
+}
 export function pprintSentence(s) {
-    let acc = s[0];
+    let acc = escapeComponent(s[0]);
     for (const c of s[1]) {
-        acc += c.type + c.key;
+        acc += c.type + escapeComponent(c.key);
     }
     return acc;
 }
@@ -69,9 +103,9 @@ export function patternFromString(s, bindings) {
     return pattern;
 }
 export function pprintPattern(s) {
-    let acc = s[0] instanceof Variable ? `V${s[0].id}` : s[0];
+    let acc = s[0] instanceof Variable ? `V${s[0].id}` : escapeComponent(s[0]);
     for (const c of s[1]) {
-        acc += c.type + (c.key instanceof Variable ? `V${c.key.id}` : c.key);
+        acc += c.type + (c.key instanceof Variable ? `V${c.key.id}` : escapeComponent(c.key));
     }
     return acc;
 }

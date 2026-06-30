@@ -29,6 +29,7 @@ Parse tree:
 <script type="importmap">
 {
     "imports": {
+        "slgjs": "../out/src/main.js",
         "../out/src/slg": "../out/src/slg.js",
         "../out/src/unify": "../out/src/unify.js",
         "../out/src/puf": "../out/src/puf.js",
@@ -39,7 +40,7 @@ Parse tree:
 }
 </script>
 <script id="code" type="module">
-import * as slg from "../out/src/slg";
+import * as slg from "slgjs";
 const outputBox = document.getElementById('parseOutput');
 function render(rules, inputString) {
 const characterArray = [];

@@ -1,7 +1,7 @@
 // This is primarily to test the other parts.
 // runLP, unify, fresh, conj, disj and the Term type constitute the microKanren core.
 
-import { Variable, Substitution } from './unify'
+import { Variable, Substitution } from 'slgjs';
 
 export interface Term<C> {
     match<A>(varCase: (v: Variable) => A, constCase: (c: C) => A, tupleCase: (xs: Array<Term<C>>) => A): A;
@@ -46,7 +46,7 @@ export class Var<C> implements Term<C> {
     }
 }
 
-export class Const<C> implements Term<C> {
+export class Const<C extends { toString(): string }> implements Term<C> {
     constructor(readonly constant: C) { }
     match<A>(_varCase: (v: Variable) => A, constCase: (c: C) => A, _tupleCase: (xs: Array<Term<C>>) => A): A {
         return constCase(this.constant);
@@ -190,7 +190,7 @@ export function conj<C>(...rs: Array<LP<C>>): LP<C> {
 export function freshN<C, R>(count: number, body: (...vs: Array<Term<C>>) => LP<R>): LP<R> {
     return s => {
         const [vs, s2] = s.fresh(count);
-        return body.apply(null, vs.map(v => new Var(v)))(s2);
+        return body.apply(null, vs.map((v: Variable) => new Var(v)))(s2);
     };
 }
 
@@ -226,7 +226,7 @@ function append<C>(Xs: Term<C>, Ys: Term<C>, Zs: Term<C>): LP<C> { return rule<C
     (X1, Xs1, Zs1) => [unify(cons(X1, Xs1), Xs), unify(cons(X1, Zs1), Zs), append(Xs1, Ys, Zs1)]);
 }
 
-function list<C>(...xs: Array<C>): Term<C> {
+function list<C extends { toString(): string }>(...xs: Array<C>): Term<C> {
     let ys: Term<C> = nil;
     for(let i = xs.length-1; i >= 0; --i) {
         ys = cons(new Const(xs[i]), ys);

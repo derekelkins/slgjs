@@ -1,0 +1,6 @@
+export { AllLattice, AnyLattice, BlobEdbPredicate, ELTrieEdbPredicate, EdbPredicate, GroupedPredicate, GrowingSetLattice, MaxLattice, MinLattice, TabledPredicate, TrieEdbPredicate, UntabledPredicate, andThen, apply, blob, clause, clauseN, completelyGround, conj, conjDCG, debugRunQ, debugToArrayQ, disj, facts, fail, fresh, freshN, freshen, ground, grouped, guard, liftDCG, looseUnify, rule, ruleDCG, run, runQ, seq, setField, succeedWith, tabled, tabledDCG, toArrayQ, unificationAsFailure, unify, untabled, untabledDCG, transitiveClosure, atMostOnce, atLeastOnce, exactlyOnce, wrap, once, succeed, single, } from './slg';
+export { Substitution, Variable, completelyGroundJson, groundJson, groundJsonNoSharing, looseMatchJson, looseUnifyJson, matchJson, primitiveObjects, refreshJson, unifyJson, } from './unify';
+export { JsonTrie, JsonTrieTerm, } from './json-trie';
+export { ELTrie, patternFromString, pprintPattern, pprintSentence, sentenceFromString, } from './el-trie';
+export * as puf from './puf';
+//# sourceMappingURL=main.js.map
