@@ -607,6 +607,14 @@ export class ELTrieEdbPredicate implements NonMonotonicPredicate, MutablePredica
 export class EdbPredicate implements NonMonotonicPredicate, MutablePredicate {
     constructor(private readonly table: Array<Json>) {}
 
+    /**
+     * Bind the entire matching row to `row`, including fields omitted from the pattern.
+     * For example, `p.as(X).looseMatch({id: 3})` binds `X` to each row with id 3.
+     */
+    as(row: Variable): {looseMatch: (pattern: JsonTerm) => LPTerm} {
+        return {looseMatch: pattern => conj(this.match(row), looseUnify(pattern, row))};
+    }
+
     match(row: JsonTerm): LPTerm {
         return _gen => s => k => {
             const arr = this.table;
