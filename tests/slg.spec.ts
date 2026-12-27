@@ -586,6 +586,28 @@ test('looseUnify success', () => {
     expect(result).toEqual([1,3]);
 });
 
+describe('as patterns', () => {
+    test('looseMatch binds the full row for each match', () => {
+        const objects = facts([{id: 3, name: 'a'}, {id: 4}, {}, {id: 3, name: 'b'}]);
+        const result = toArrayQ(Q => objects.as(Q).looseMatch({id: 3}));
+        expect(result).toEqual([{id: 3, name: 'a'}, {id: 3, name: 'b'}]);
+    });
+
+    test('the pattern and the full row share bindings', () => {
+        const objects = facts([{id: 1, owner: {id: 2}}, {id: 3, owner: {id: 3, name: 'a'}}]);
+        const result = toArrayQ(Q => clause((Row, Id) => [
+            objects.as(Row).looseMatch({id: Id, owner: {id: Id}}),
+            unify(Q, [Id, Row])]));
+        expect(result).toEqual([[3, {id: 3, owner: {id: 3, name: 'a'}}]]);
+    });
+
+    test('an existing binding constrains the full row', () => {
+        const objects = facts([{id: 3, name: 'a'}, {id: 3, name: 'b'}]);
+        const result = toArrayQ(Q => conj(unify(Q, {id: 3, name: 'b'}), objects.as(Q).looseMatch({id: 3})));
+        expect(result).toEqual([{id: 3, name: 'b'}]);
+    });
+});
+
 test('trapped subgoal', () => {
     // p(X, Y) :- q(X), r(Y).
     // p(c, a).
