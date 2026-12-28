@@ -1,6 +1,6 @@
 ///<reference path='../node_modules/immutable/dist/immutable.d.ts'/>
 import { Json, JsonTerm, Variable, Substitution,
-         groundJson, completelyGroundJson, looseUnifyJson, unifyJson,
+         groundJson, completelyGroundJson, looseUnifyJson, unifyJson, unifyJsonWithOccursCheck,
          matchJson, looseMatchJson, refreshJson } from './unify';
 import { VarMap, JsonTrie, JsonTrieTerm } from './json-trie';
 import { ELTrie, Pattern, Sentence } from './el-trie';
@@ -1970,6 +1970,14 @@ export function unify(x: JsonTerm, y: JsonTerm): LPTerm {
         if(s2 !== null) {
             return k(s2);
         }
+    };
+}
+
+/** Like [[unify]], but fail if a new binding would introduce a cycle. */
+export function unifyWithOccursCheck(x: JsonTerm, y: JsonTerm): LPTerm {
+    return _gen => s => k => {
+        const s2 = unifyJsonWithOccursCheck(x, y, s);
+        if(s2 !== null) return k(s2);
     };
 }
 

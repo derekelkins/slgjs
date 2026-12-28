@@ -526,15 +526,45 @@ export function matchJson(x: JsonTerm, y: Json, sub: Substitution<JsonTerm>): Su
  * @returns The most general unifier or `null` if there is none.
  */
 export function unifyJson(x: JsonTerm, y: JsonTerm, sub: Substitution<JsonTerm>): Substitution<JsonTerm> | null {
+    return unifyTerms(x, y, sub, false);
+}
+
+/** Like [[unifyJson]], but reject bindings that would make a variable contain itself. */
+export function unifyJsonWithOccursCheck(x: JsonTerm, y: JsonTerm, sub: Substitution<JsonTerm>): Substitution<JsonTerm> | null {
+    return unifyTerms(x, y, sub, true);
+}
+
+// The variable being bound is already the representative of its equivalence class.
+function occurs(variable: Variable, term: JsonTerm, sub: Substitution<JsonTerm>): boolean {
+    const pending = [term];
+    const seen = new Set<object>();
+    while(pending.length) {
+        const value = pending.pop();
+        if(value === null || typeof value !== 'object' || seen.has(value)) continue;
+        seen.add(value);
+        if(value instanceof Variable) {
+            const binding = sub.lookupVar(value);
+            if(binding.id === variable.id) return true;
+            if(binding.isBound) pending.push(binding.value);
+        } else if(!isPrimitiveObject(value)) {
+            for(const key of Object.keys(value)) pending.push(value[key]);
+        }
+    }
+    return false;
+}
+
+function unifyTerms(x: JsonTerm, y: JsonTerm, sub: Substitution<JsonTerm>, checkOccurs: boolean): Substitution<JsonTerm> | null {
     if(x instanceof Variable) x = sub.lookupAsVar(x);
     if(y instanceof Variable) y = sub.lookupAsVar(y);
     if(x instanceof Variable) {
         if(y instanceof Variable) {
             return sub.unifyVar(x, y);
         } else {
+            if(checkOccurs && occurs(x, y, sub)) return null;
             return sub.bind(x, y);
         }
     } else if(y instanceof Variable) {
+        if(checkOccurs && occurs(y, x, sub)) return null;
         return sub.bind(y, x);
     } else {
         switch(typeof x) {
@@ -547,7 +577,7 @@ export function unifyJson(x: JsonTerm, y: JsonTerm, sub: Substitution<JsonTerm>)
                         if(len !== y.length) return null;
                         let s: Substitution<any> | null = sub;
                         for(let i = 0; i < len; ++i) {
-                            s = unifyJson(x[i], y[i], s);
+                            s = unifyTerms(x[i], y[i], s, checkOccurs);
                             if(s === null) return null;
                         }
                         return s;
@@ -564,7 +594,7 @@ export function unifyJson(x: JsonTerm, y: JsonTerm, sub: Substitution<JsonTerm>)
                     for(let i = 0; i < len; ++i) {
                         const key = xKeys[i];
                         if(key !== yKeys[i]) return null;
-                        s = unifyJson(x[key], y[key], s);
+                        s = unifyTerms(x[key], y[key], s, checkOccurs);
                         if(s === null) return null;
                     }
                     return s;

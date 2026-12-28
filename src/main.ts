@@ -6,12 +6,12 @@ export {
     andThen, apply, blob, clause, clauseN, completelyGround, conj, conjDCG, debugRunQ,
     debugToArrayQ, disj, facts, fail, fresh, freshN, freshen, ground, grouped, guard, liftDCG,
     looseUnify, rule, ruleDCG, run, runQ, seq, setField, succeedWith, tabled, tabledDCG, toArrayQ,
-    unificationAsFailure, unify, untabled, untabledDCG, transitiveClosure, atMostOnce,
+    unificationAsFailure, unify, unifyWithOccursCheck, untabled, untabledDCG, transitiveClosure, atMostOnce,
     atLeastOnce, exactlyOnce, wrap, once, succeed, single,
 } from './slg';
 export {
     Json, JsonTerm, Substitution, Variable, completelyGroundJson, groundJson, groundJsonNoSharing,
-    looseMatchJson, looseUnifyJson, matchJson, primitiveObjects, refreshJson, unifyJson,
+    looseMatchJson, looseUnifyJson, matchJson, primitiveObjects, refreshJson, unifyJson, unifyJsonWithOccursCheck,
 } from './unify';
 export {
     JsonTrie, JsonTrieTerm, VarMap,

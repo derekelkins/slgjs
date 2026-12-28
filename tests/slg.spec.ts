@@ -1,10 +1,17 @@
 import { describe, expect, test } from '@jest/globals';
+import { unifyWithOccursCheck } from '../src/main';
 
 import { Variable, JsonTerm } from '../src/unify';
 import { Predicate, UntabledPredicate, TabledPredicate, TrieEdbPredicate, GroupedPredicate,
          GrowingSetLattice, AnyLattice, MaxLattice, MinLattice,
          facts, tabled, untabled, grouped,
          rule, fail, clause, fresh, unify, conj, apply, looseUnify, toArrayQ } from '../src/slg';
+
+test('unifyWithOccursCheck fails cyclic goals and returns finite answers', () => {
+    expect(toArrayQ(Q => unifyWithOccursCheck(Q, [Q]))).toEqual([]);
+    expect(toArrayQ(Q => clause(X => [unify(Q, [X]), unifyWithOccursCheck(X, Q)]))).toEqual([]);
+    expect(toArrayQ(Q => unifyWithOccursCheck(Q, {value: 3}))).toEqual([{value: 3}]);
+});
 
 describe('lattices', () => {
     test('quorum example', () => {
