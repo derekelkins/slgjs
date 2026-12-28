@@ -1,5 +1,5 @@
 import { expect, test } from '@jest/globals';
-import { Variable, Substitution,
+import { Variable, Substitution, unifyJson, unifyJsonWithOccursCheck,
          groundJsonNoSharing, groundJson, completelyGroundJson, refreshJson } from '../src/unify';
 
 // TODO: Add tests for the *Json functions:
@@ -7,6 +7,32 @@ import { Variable, Substitution,
 //export function matchJson(x: JsonTerm, y: Json, sub: Substitution<JsonTerm>): Substitution<JsonTerm> | null {
 //export function looseUnifyJson(x: JsonTerm, y: JsonTerm, sub: Substitution<JsonTerm>): Substitution<JsonTerm> | null {
 //export function unifyJson(x: JsonTerm, y: JsonTerm, sub: Substitution<JsonTerm>): Substitution<JsonTerm> | null {
+
+test('occurs check rejects self-reference on either side without changing unifyJson', () => {
+    const [X, sub] = Substitution.emptyPersistent<any>().freshVar();
+    expect(unifyJsonWithOccursCheck(X, {foo: [X]}, sub)).toBeNull();
+    expect(unifyJsonWithOccursCheck([X], X, sub)).toBeNull();
+    expect(unifyJsonWithOccursCheck(X, X, sub)).not.toBeNull();
+    expect(unifyJson(X, [X], sub)).not.toBeNull();
+});
+
+test('occurs check follows aliases and bindings made while unifying nested terms', () => {
+    const [[X, Y, Z], sub] = Substitution.emptyPersistent<any>().fresh(3);
+    const aliased = sub.unifyVar(X, Y)!;
+    expect(unifyJsonWithOccursCheck(X, [Y], aliased)).toBeNull();
+    expect(unifyJsonWithOccursCheck(Y, [X], aliased)).toBeNull();
+    expect(unifyJsonWithOccursCheck([X, Y], [{a: Y}, [X]], sub)).toBeNull();
+    const bound = sub.bind(X, [Y]);
+    expect(unifyJsonWithOccursCheck({a: X, b: Y}, {a: Z, b: [Z]}, bound)).toBeNull();
+    expect(sub.lookupAsVar(X)).toEqual(X);
+});
+
+test('occurs check permits shared acyclic values and repeated variables', () => {
+    const [[X, Y], sub] = Substitution.emptyPersistent<any>().fresh(2);
+    const shared = {a: [Y, null]};
+    const result = unifyJsonWithOccursCheck([X, Y], [[shared, shared], 3], sub)!;
+    expect(groundJson(X, result)).toEqual([{a: [3, null]}, {a: [3, null]}]);
+});
 
 test('groundJsonNoSharing', () => {
     const [[X, Y, Z, W, A, B, U], sub] = Substitution.emptyPersistent<any>().fresh(7);
